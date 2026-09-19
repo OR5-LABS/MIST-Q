@@ -1,0 +1,65 @@
+<p align="center"><a href="https://or5.org"><img src="assets/or5-logo.png" alt="OR5 Labs" width="120"></a></p>
+
+# Netra
+
+**Post-quantum root-of-trust SoC**. Part of the OR5 Labs AstraV core family.
+
+[![CI](https://github.com/OR5-LABS/netra/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/netra/actions/workflows/ci.yml)
+
+> **Status: research prototype.** It builds and passes its own self-checking simulations (see [Test status](#test-status)). It has not been through architectural compliance testing, formal verification or silicon, and is not yet production-ready.
+
+## Purpose
+
+The family's security SoC: Kavacha in its SECURE configuration plus memory-mapped PQC and entropy blocks.
+
+| | |
+|---|---|
+| ISA | RV32IMC (Kavacha, SECURE build) |
+| Specialty | Hardware root of trust with post-quantum building blocks. |
+| License | MIT |
+
+## Microarchitecture
+
+- Kavacha core with User mode, 8-region PMP and SECDED register file.
+- Memory-mapped security block with an entropy source, capability/ID register and a sponge accelerator.
+- Keccak-f[1600], AES and NTT leaf modules in `rtl/`.
+
+## Build and test
+
+Requirements: Icarus Verilog 12, Python 3 (with `numpy` for the FPU vectors), and a RISC-V GCC. Scripts look for `riscv-none-elf-gcc` on `PATH`, or in the directory given by `RISCV_TC`. On Ubuntu, `gcc-riscv64-unknown-elf` works once aliased to the `riscv-none-elf-` prefix (see `.github/workflows/ci.yml`).
+
+```bash
+./run_tests.sh             # run every test and compare with tests/expected.txt
+./run_tests.sh --baseline  # re-record the baseline after an intended change
+```
+
+`run_tests.sh` compares each script's exit code and PASS/FAIL verdict counts with the recorded baseline, because most testbenches end with `$finish` and exit 0 even on failure. Some tests include deliberate negative controls, so a baseline can contain expected FAIL lines.
+
+## Test status
+
+Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) on 19 September 2026.
+
+| Script | Exit | PASS lines | FAIL lines | Result |
+|---|---|---|---|---|
+| `build.sh` | 0 | 1 | 0 | Pass (baseline) |
+
+## Known limitations
+
+- **Not yet a secure root of trust.** It inherits Kavacha's SECURE-build gaps: User-mode access to Machine CSRs and `MRET` is not trapped, and `mseccfg.MML` is not enforced.
+- The entropy source is a 32-bit LFSR, not a true random number generator. It is **not** a true random number generator and must not be used for key generation.
+- No side-channel hardening or security evaluation has been done.
+- No riscv-arch-test (RISCOF) results, riscv-formal proofs, coverage data, FPGA timing closure or ASIC results are published yet.
+
+## Vendored dependencies
+
+- Kavacha RTL (AstraV-era snapshot) is vendored in `shared/kavacha/rtl/`.
+- Stateless datapath leaf cells from the AstraV-era Gandiva (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/gandiva/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/gandiva](https://github.com/OR5-LABS/gandiva).
+- Common test programs, linker script and `bin2hex.py` from the AstraV tree are vendored in `shared/sw/`.
+
+## The AstraV family
+
+See [or5.org](https://or5.org) and the other OR5-LABS repositories. Each core has a distinct role; pick the one whose purpose matches your workload.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
