@@ -401,7 +401,8 @@ module kavacha_core
   localparam int SSPTRW     = $clog2(SSTK_DEPTH);
   // CFI faults (raised in S_EXEC, folded into the trap path). Software-check
   // exception, RISC-V cause 18 (Zicfiss/Zicfilp), with mtval sub-code in ex_tval.
-  localparam logic [3:0] CAUSE_SWCHECK  = 4'd10;  // truncated cause (4-bit mcause field)
+  localparam logic [4:0] CAUSE_SWCHECK  = 5'd18;  // RISC-V software-check exception
+  wire             cfie_w;        // mseccfg.CFIE: CFI checks enabled by software
   logic            cfi_bad_ret;    // return address != shadow-stack top  (back-edge)
   logic            cfi_bad_lpad;   // ELP set but fetched instr is not an lpad (fwd-edge)
   logic            ss_underflow;   // return with empty shadow stack
@@ -417,10 +418,16 @@ module kavacha_core
 
     // Back-edge check: a committing return must match the shadow-stack top.
     // jalr_t is the actual (possibly forged) target computed from the regfile.
+    // Both checks only fault once software has set mseccfg.CFIE: unconditional
+    // enforcement would reject conformant RV32I code (any indirect call whose
+    // target is not an lpad, e.g. a C function pointer or the official
+    // riscv-tests' `jr t5` trap dispatch). The shadow stack and ELP are tracked
+    // whether or not CFIE is set, so enabling it mid-program starts from a
+    // consistent state.
     assign ss_underflow = cfi_is_ret && (ssp == 0);
-    assign cfi_bad_ret  = cfi_is_ret && (ss_underflow || (jalr_t != ss_top));
+    assign cfi_bad_ret  = cfie_w && cfi_is_ret && (ss_underflow || (jalr_t != ss_top));
     // Forward-edge check: if a landing pad is expected, this instruction is it.
-    assign cfi_bad_lpad = elp && !is_lpad;
+    assign cfi_bad_lpad = cfie_w && elp && !is_lpad;
 
     // Shadow-stack + ELP update. cfi_commit / cfi_trap_taken are plain wires
     // asserted below (module-level, order-independent).
@@ -527,19 +534,23 @@ module kavacha_core
   // MRET, are illegal instructions. Debug-mode CSR access is unaffected.
   wire priv_fault  = SECURE && (cur_priv == 2'b00) &&
                      ((d_is_csr && (sys_imm12[9:8] != 2'b00)) || d_is_mret);
-  wire illegal_eff = (d_illegal && !amo_valid && !is_crypto) || priv_fault;
-  // trap (priv-aware ecall cause; PMP access faults 1/5/7; CFI software-check 10)
+  // Writing a read-only CSR (address bits [11:10] == 11) is an illegal
+  // instruction in every privilege mode. csr_do_write is already "this CSR op
+  // really writes" (a csrrs/csrrc with rs1/uimm = 0 only reads).
+  wire csr_ro_fault = d_is_csr && csr_do_write && (sys_imm12[11:10] == 2'b11);
+  wire illegal_eff = (d_illegal && !amo_valid && !is_crypto) || priv_fault || csr_ro_fault;
+  // trap (priv-aware ecall cause; PMP access faults 1/5/7; CFI software-check 18)
   // CFI faults take priority so a forged return / missing landing pad is reported
   // as a software-check, never masked by the illegal-instruction path.
   wire ex_trap = (state==S_EXEC) &&
                  (cfi_fault | illegal_eff | d_is_ecall | (d_is_ebreak & ~dcsr_ebreakm) | acc_fault);
-  wire [3:0] ex_cause = acc_fetch_fault  ? 4'd1 :                         // instr access (outranks CFI)
-                        cfi_fault        ? CAUSE_SWCHECK :               // CFI (Zicfiss/Zicfilp)
-                        illegal_eff      ? CAUSE_ILLEGAL :
-                        d_is_ecall       ? (cur_priv==2'b00 ? 4'd8 : CAUSE_ECALL_M) :
-                        d_is_ebreak      ? CAUSE_BREAKPOINT :
-                        acc_load_fault   ? 4'd5 :                         // load access
-                        acc_store_fault  ? 4'd7 : CAUSE_ILLEGAL;          // store access
+  wire [4:0] ex_cause = acc_fetch_fault  ? 5'd1 :                         // instr access (outranks CFI)
+                        cfi_fault        ? CAUSE_SWCHECK :               // CFI (software check, 18)
+                        illegal_eff      ? {1'b0, CAUSE_ILLEGAL} :
+                        d_is_ecall       ? (cur_priv==2'b00 ? 5'd8 : {1'b0, CAUSE_ECALL_M}) :
+                        d_is_ebreak      ? {1'b0, CAUSE_BREAKPOINT} :
+                        acc_load_fault   ? 5'd5 :                         // load access
+                        acc_store_fault  ? 5'd7 : {1'b0, CAUSE_ILLEGAL};  // store access
   // CFI mtval sub-code: 2 = forged/underflow return (back-edge),
   //                     1 = missing landing pad     (forward-edge).
   wire [XLEN-1:0] ex_tval = acc_fetch_fault               ? pc :
@@ -597,10 +608,11 @@ module kavacha_core
     .csr_addr(csr_addr_eff), .csr_rdata(csr_rdata),
     .csr_we(csr_we_eff), .csr_wdata(csr_wdata_eff),
     .priv_o(cur_priv), .fetch_m_o(fetch_m), .data_m_o(data_m), .mmwp_o(mmwp_w), .mml_o(mml_w),
+    .cfie_o(cfie_w),
     .pmpcfg_o(pmpcfg_w), .pmpaddr_o(pmpaddr_w),
     // Traps are taken in EXEC; gating on `commit` missed faulting loads.
     .trap_set(((state==S_EXEC) && ex_trap) || take_irq),
-    .trap_cause(ex_trap ? ex_cause : irq_cause),
+    .trap_cause(ex_trap ? ex_cause : {1'b0, irq_cause}),
     .trap_interrupt(take_irq),
     .trap_epc(ex_trap ? pc : seq_next),
     .trap_tval(ex_tval),                      // mtval = faulting instr / address

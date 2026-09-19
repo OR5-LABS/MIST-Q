@@ -37,9 +37,13 @@ module gandiva_csr
   output logic [127:0]      pmpcfg_o,    // 16 pmpNcfg bytes
   output logic [511:0]      pmpaddr_o,   // 16 pmpaddrN words
 
+  output logic              cfie_o,      // mseccfg.CFIE: CFI checks enabled
+
   // Trap interface (EX stage)
   input  logic              trap_set,
-  input  logic [3:0]        trap_cause,
+  // 5 bits: the architectural cause codes this family raises run past 15
+  // (software-check = 18), which a 4-bit cause would truncate.
+  input  logic [4:0]        trap_cause,
   input  logic              trap_interrupt,   // 1 => mcause interrupt bit set
   input  logic [XLEN-1:0]   trap_epc,
   input  logic [XLEN-1:0]   trap_tval,
@@ -88,6 +92,11 @@ module gandiva_csr
   logic [127:0]    pmpcfg_r;        // 16 pmpNcfg bytes
   logic [511:0]    pmpaddr_r;       // 16 pmpaddrN words
   logic [2:0]      mseccfg;         // ePMP: {RLB[2], MMWP[1], MML[0]}
+  // mseccfg bit 10 (CFIE): a Kavacha-specific sticky enable for the core's
+  // control-flow-integrity checks. This core does not implement architectural
+  // Zicfilp/Zicfiss, so no architectural enable bit is claimed; software opts
+  // in, and (like MML/MMWP) the bit cannot be cleared once set.
+  logic            cfie;
   integer          jb;              // pmpcfg byte loop index
   wire             rlb = mseccfg[2];
 
@@ -107,6 +116,7 @@ module gandiva_csr
   assign data_m_o  = (U_MODE && mstatus[17]) ? (mstatus[12:11]==2'b11) : (priv==2'b11);
   assign mmwp_o    = mseccfg[1];
   assign mml_o     = mseccfg[0];
+  assign cfie_o    = cfie;
   // Smepmp: with MML=1 and RLB=0, ignore pmpcfg writes that add an executable
   // M-mode-only rule or a locked shared-code rule.
   function automatic logic mml_blocked(input logic [7:0] c);
@@ -162,7 +172,7 @@ module gandiva_csr
     else if (PMP_REGIONS > 0 && is_pmpcfg)
       csr_rdata = pmpcfg_r[csr_addr[1:0]*32 +: 32];
     else if (PMP_REGIONS > 0 && csr_addr == 12'h747)   // mseccfg
-      csr_rdata = {29'b0, mseccfg};
+      csr_rdata = {21'b0, cfie, 7'b0, mseccfg};
     else unique case (csr_addr)
       CSR_MSTATUS  : csr_rdata = mstatus;
       CSR_MISA     : csr_rdata = misa_eff;
@@ -216,6 +226,7 @@ module gandiva_csr
       pmpcfg_r  <= '0;
       pmpaddr_r <= '0;
       mseccfg   <= 3'b0;
+      cfie      <= 1'b0;
     end else begin
       mcycle <= mcycle + 1'b1;
       if (retire) minstret <= minstret + 1'b1;
@@ -229,7 +240,7 @@ module gandiva_csr
       if (trap_set) begin
         // Enter trap: save context+priv, disable interrupts, vector to mtvec.
         mepc            <= trap_epc;
-        mcause          <= {trap_interrupt, 27'd0, trap_cause};
+        mcause          <= {trap_interrupt, 26'd0, trap_cause};
         mtval           <= trap_tval;
         mstatus[MPIE_BIT] <= mstatus[MIE_BIT];
         mstatus[MIE_BIT]  <= 1'b0;
@@ -260,15 +271,33 @@ module gandiva_csr
           mseccfg[1] <= mseccfg[1] | csr_wdata[1];   // MMWP sticky
           if (rlb || !any_locked)                     // RLB (Smepmp lock rule)
             mseccfg[2] <= csr_wdata[2];
+          cfie       <= cfie | csr_wdata[10];        // CFIE sticky (see above)
         end
         else unique case (csr_addr)
-          CSR_MSTATUS  : mstatus  <= csr_wdata;
+          CSR_MSTATUS  : begin
+            mstatus <= csr_wdata;
+            // MPP is WARL and this core implements M (and optionally U) only:
+            // an attempt to select S-mode must read back as a supported mode,
+            // otherwise software concludes S-mode exists and uses it.
+            mstatus[12:11] <= (csr_wdata[12:11] == 2'b11) ? 2'b11 :
+                              (U_MODE ? 2'b00 : 2'b11);
+          end
           CSR_MIE      : mie      <= csr_wdata;
-          CSR_MTVEC    : mtvec    <= csr_wdata;
+          // mtvec.MODE is WARL: only direct mode is implemented, so the mode
+          // bits read back as 0 (a stored MODE=1 would vector to base+1).
+          CSR_MTVEC    : mtvec    <= {csr_wdata[XLEN-1:2], 2'b00};
           CSR_MSCRATCH : mscratch <= csr_wdata;
           CSR_MEPC     : mepc     <= csr_wdata;
           CSR_MCAUSE   : mcause   <= csr_wdata;
           CSR_MTVAL    : mtval    <= csr_wdata;
+          // mcycle/minstret are writable in M-mode. Each case assigns the whole
+          // 64-bit counter, so it overrides this cycle's increment above: a
+          // write (to either half) suppresses the increment, which is what the
+          // next read must observe.
+          CSR_MCYCLE   : mcycle   <= {mcycle[63:32], csr_wdata};
+          CSR_MCYCLEH  : mcycle   <= {csr_wdata, mcycle[31:0]};
+          CSR_MINSTRET : minstret <= {minstret[63:32], csr_wdata};
+          CSR_MINSTRETH: minstret <= {csr_wdata, minstret[31:0]};
           // Zihpm programmable counters + event selectors (writable)
           CSR_MHPMCOUNTER3 : mhpmcounter[3][31:0]  <= csr_wdata;
           CSR_MHPMCOUNTER4 : mhpmcounter[4][31:0]  <= csr_wdata;
