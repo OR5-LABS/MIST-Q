@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Build & run the Netra PQC root-of-trust smoke under Icarus Verilog.
+# Exits non-zero if the build fails or the testbench does not print [TB] PASS
+# (a FAIL, a TIMEOUT or no verdict at all: $finish alone always exits 0).
 set -euo pipefail
 cd "$(dirname "$0")"
 IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
@@ -23,7 +25,15 @@ echo "Building Netra SoC (Kavacha SECURE + PQC block)..."
   rtl/trishul_keccak.sv rtl/netra_keccak32.sv \
   rtl/trishul_ntt.sv rtl/netra_ntt32.sv \
   rtl/netra_aes.sv rtl/netra_sha256.sv \
-  rtl/netra_soc.sv tb/tb_netra.sv 2>&1 | grep -viE "sorry|warning" || true
+  rtl/netra_soc.sv tb/tb_netra.sv > sim/iverilog.log 2>&1 \
+  || { echo "iverilog failed:"; cat sim/iverilog.log; exit 1; }
+grep -viE "sorry|warning" sim/iverilog.log || true
 
 echo "Running Netra RoT smoke..."
-"$VVP" sim/tb_netra +IMEM="$(pwd)/programs/build/netra_smoke.hex"
+"$VVP" sim/tb_netra +IMEM="$(pwd)/programs/build/netra_smoke.hex" | tee sim/netra_smoke.log
+# $finish exits 0 even on a failing verdict, so grade the log.
+if grep -q '^\[TB\] PASS' sim/netra_smoke.log &&
+   ! grep -qE '^\[TB\] (FAIL|TIMEOUT)' sim/netra_smoke.log; then
+  exit 0
+fi
+echo "SMOKE: FAIL (no [TB] PASS verdict)"; exit 1

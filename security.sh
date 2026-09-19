@@ -2,20 +2,32 @@
 # security.sh — run the Kavacha SECURE privilege tests on the Netra SoC:
 #   sw/upriv_test.S  U-mode access to M-level CSRs and MRET must trap
 #   sw/mml_test.S    Smepmp machine mode lockdown (mseccfg.MML) rules
-# Exits non-zero unless every test prints [TB] PASS.
+#   sw/cfi_test.S    control-flow integrity: opt-in via mseccfg.CFIE, and a
+#                    missing landing pad / forged return raises mcause 18
+# Exits non-zero unless every test prints [TB] PASS (a build error, a FAIL, a
+# TIMEOUT or a missing verdict all fail the script: $finish always exits 0).
 set -uo pipefail
 cd "$(dirname "$0")"
 TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
 GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
 VVP="${VVP:-vvp}"
-[ -x sim/tb_netra ] || bash build.sh > /dev/null
+mkdir -p sim programs/build
+[ -x sim/tb_netra ] || bash build.sh > /dev/null || { echo "SECURITY: build.sh failed"; exit 1; }
 status=0
-for t in upriv mml; do
-  "$GCC" -march=rv32imc_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,-Ttext=0 \
-    "sw/${t}_test.S" -o "programs/build/${t}.elf"
-  "$OBJCOPY" -O binary -j .text "programs/build/${t}.elf" "programs/build/${t}.bin"
-  python shared/sw/bin2hex.py "programs/build/${t}.bin" "programs/build/${t}.hex" > /dev/null
+for t in upriv mml cfi; do
+  rm -f "sim/${t}.log"
+  if ! "$GCC" -march=rv32imc_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,-Ttext=0 \
+         "sw/${t}_test.S" -o "programs/build/${t}.elf" ||
+     ! "$OBJCOPY" -O binary -j .text "programs/build/${t}.elf" "programs/build/${t}.bin" ||
+     ! python shared/sw/bin2hex.py "programs/build/${t}.bin" "programs/build/${t}.hex" > /dev/null; then
+    echo "SECURITY ${t}: FAIL (build error)"; status=1; continue
+  fi
   "$VVP" sim/tb_netra +IMEM="$(pwd)/programs/build/${t}.hex" | tee "sim/${t}.log"
-  if grep -q '^\[TB\] PASS' "sim/${t}.log"; then echo "SECURITY ${t}: PASS"; else echo "SECURITY ${t}: FAIL"; status=1; fi
+  if grep -q '^\[TB\] PASS' "sim/${t}.log" &&
+     ! grep -qE '^\[TB\] (FAIL|TIMEOUT)' "sim/${t}.log"; then
+    echo "SECURITY ${t}: PASS"
+  else
+    echo "SECURITY ${t}: FAIL"; status=1
+  fi
 done
 exit $status
