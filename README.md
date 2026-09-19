@@ -42,10 +42,12 @@ Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) o
 | Script | Exit | PASS lines | FAIL lines | Result |
 |---|---|---|---|---|
 | `build.sh` | 0 | 1 | 0 | Pass (baseline) |
+| `security.sh` | 0 | 4 | 0 | Pass (baseline) |
 
 ## Known limitations
 
-- **Not yet a secure root of trust.** It inherits Kavacha's SECURE-build gaps: User-mode access to Machine CSRs and `MRET` is not trapped, and `mseccfg.MML` is not enforced.
+- User-mode access to Machine CSRs and `MRET` now trap, and Smepmp `mseccfg.MML` is enforced (fixed 20 Sep 2026; checked by `security.sh`). The design has not had an independent security review.
+- Missing-landing-pad CFI faults report a truncated 4-bit cause (10) instead of the architectural software-check cause 18.
 - The entropy source is a 32-bit LFSR, not a true random number generator. It is **not** a true random number generator and must not be used for key generation.
 - No side-channel hardening or security evaluation has been done.
 - No riscv-arch-test (RISCOF) results, riscv-formal proofs, coverage data, FPGA timing closure or ASIC results are published yet.
