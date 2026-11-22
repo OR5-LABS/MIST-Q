@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<defs>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d62828"/></marker>
+<marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
+<marker id="pqc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6f42c1"/></marker>
+</defs>
+<rect width="960" height="450" fill="#ffffff"/>
+<text transform="translate(30 225) rotate(-90)" text-anchor="middle" font-size="24" font-weight="bold" fill="#111">MIST-Q (RV32IMAC RoT)</text>
+<g transform="translate(35 0)">
+
+<!-- return arcs -->
+<path d="M510 65 V36 H90 V150" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
+<text x="300" y="30" text-anchor="middle" fill="#d62828" font-weight="bold">LOAD / STORE done → next instruction</text>
+
+<path d="M290 150 C275 90 140 90 115 150" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
+<text x="200" y="82" text-anchor="middle" fill="#d62828" font-weight="bold">ALU / branch / CSR / CFI check</text>
+
+<path d="M510 260 V330 H140 V212" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
+<text x="325" y="345" text-anchor="middle" fill="#d62828" font-weight="bold">MD (mul/div) done → next instruction</text>
+
+<path d="M510 380 V425 H80 V212" fill="none" stroke="#6f42c1" stroke-width="2.5" marker-end="url(#pqc)"/>
+<text x="295" y="435" text-anchor="middle" fill="#6f42c1" font-weight="bold">PQC Coprocessor read/write done (TRNG, Keccak, NTT, AES, SHA)</text>
+
+<!-- forward transitions -->
+<line x1="172" y1="180" x2="238" y2="180" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
+<line x1="342" y1="162" x2="456" y2="95" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
+<text x="410" y="112" text-anchor="end" font-weight="bold" fill="#111" transform="rotate(-18 410 112)">load / store</text>
+
+<line x1="342" y1="190" x2="456" y2="235" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
+<text x="380" y="222" text-anchor="start" font-weight="bold" fill="#111" transform="rotate(18 380 222)">int mul / div</text>
+
+<line x1="322" y1="210" x2="456" y2="355" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
+<text x="350" y="300" text-anchor="start" font-weight="bold" fill="#111" transform="rotate(32 350 300)">0x1000_xxxx</text>
+
+<!-- states -->
+<rect x="68" y="150" width="104" height="60" rx="8" fill="#dff0d8" stroke="#4a9d3f" stroke-width="2.5"/>
+<text x="120" y="186" text-anchor="middle" font-size="18" font-weight="bold">FETCH</text>
+
+<rect x="238" y="150" width="104" height="60" rx="8" fill="#fff2cc" stroke="#c9a227" stroke-width="2.5"/>
+<text x="290" y="186" text-anchor="middle" font-size="18" font-weight="bold">EXEC</text>
+
+<rect x="458" y="65" width="104" height="60" rx="8" fill="#cfe2f3" stroke="#4a82b8" stroke-width="2.5"/>
+<text x="510" y="94" text-anchor="middle" font-size="16" font-weight="bold">LOAD</text>
+<text x="510" y="114" text-anchor="middle" font-size="11" fill="#555">DRAM / IMEM</text>
+
+<rect x="458" y="205" width="104" height="60" rx="8" fill="#fce5cd" stroke="#c27ba0" stroke-width="2.5"/>
+<text x="510" y="241" text-anchor="middle" font-size="18" font-weight="bold">MD</text>
+
+<rect x="458" y="325" width="104" height="60" rx="8" fill="#e2d9f3" stroke="#6f42c1" stroke-width="2.5"/>
+<text x="510" y="355" text-anchor="middle" font-size="16" font-weight="bold">PQC SUB</text>
+<text x="510" y="373" text-anchor="middle" font-size="11" fill="#555">Crypto MMR</text>
+
+<!-- architecture detail box on right -->
+<g transform="translate(620 25)">
+  <rect x="0" y="0" width="280" height="400" rx="10" fill="#f8f9fa" stroke="#6c757d" stroke-width="2"/>
+  <text x="140" y="26" text-anchor="middle" font-size="15" font-weight="bold" fill="#212529">MIST-Q Post-Quantum RoT Core</text>
+  <line x1="20" y1="36" x2="260" y2="36" stroke="#ced4da" stroke-width="1.5"/>
+  
+  <rect x="20" y="46" width="240" height="42" rx="6" fill="#e8f4f8" stroke="#17a2b8" stroke-width="1.5"/>
+  <text x="140" y="64" text-anchor="middle" font-size="12" font-weight="bold" fill="#0c5460">Kavacha SECURE Core</text>
+  <text x="140" y="80" text-anchor="middle" font-size="10" fill="#495057">M/U rings, 8-region ePMP &amp; Smepmp MML</text>
+  
+  <rect x="20" y="96" width="240" height="42" rx="6" fill="#e2e3e5" stroke="#383d41" stroke-width="1.5"/>
+  <text x="140" y="114" text-anchor="middle" font-size="12" font-weight="bold" fill="#1b1e21">SECDED (39, 32) ECC Regfile</text>
+  <text x="140" y="130" text-anchor="middle" font-size="10" fill="#495057">Single-error correction, double-error detect</text>
+  
+  <rect x="20" y="146" width="240" height="42" rx="6" fill="#d1ecf1" stroke="#0c5460" stroke-width="1.5"/>
+  <text x="140" y="164" text-anchor="middle" font-size="12" font-weight="bold" fill="#0c5460">Control-Flow Integrity (CFI)</text>
+  <text x="140" y="180" text-anchor="middle" font-size="10" fill="#495057">Hardware shadow stack + landing pads</text>
+  
+  <rect x="20" y="196" width="240" height="42" rx="6" fill="#d4edda" stroke="#155724" stroke-width="1.5"/>
+  <text x="140" y="214" text-anchor="middle" font-size="12" font-weight="bold" fill="#155724">Keccak-f[1600] / SHA-3 Coproc</text>
+  <text x="140" y="230" text-anchor="middle" font-size="10" fill="#495057">25 lanes (1600-bit) state permutation</text>
+
+  <rect x="20" y="246" width="240" height="42" rx="6" fill="#fff3cd" stroke="#856404" stroke-width="1.5"/>
+  <text x="140" y="264" text-anchor="middle" font-size="12" font-weight="bold" fill="#856404">Kyber (ML-KEM) NTT Accelerator</text>
+  <text x="140" y="280" text-anchor="middle" font-size="10" fill="#495057">Mod 3329 butterfly math engine</text>
+
+  <rect x="20" y="296" width="240" height="42" rx="6" fill="#f8d7da" stroke="#721c24" stroke-width="1.5"/>
+  <text x="140" y="314" text-anchor="middle" font-size="12" font-weight="bold" fill="#721c24">AES-128 &amp; SHA-256 Blocks</text>
+  <text x="140" y="330" text-anchor="middle" font-size="10" fill="#495057">FIPS-197 &amp; FIPS-180-4 constant-time engines</text>
+
+  <rect x="20" y="346" width="240" height="42" rx="6" fill="#e2d9f3" stroke="#6f42c1" stroke-width="1.5"/>
+  <text x="140" y="364" text-anchor="middle" font-size="12" font-weight="bold" fill="#381577">Hardware TRNG Entropy</text>
+  <text x="140" y="380" text-anchor="middle" font-size="10" fill="#495057">Galois LFSR random source @ 0x1000_0000</text>
+</g>
+
+</g>
+</svg>

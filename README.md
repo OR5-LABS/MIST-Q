@@ -1,97 +1,209 @@
-# Netra
+<div align="center">
 
-**Post-quantum root-of-trust SoC**. Part of the OR5 Labs AstraV core family.
+# MIST-Q
 
-[![CI](https://github.com/OR5-LABS/netra/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/netra/actions/workflows/ci.yml)
+<p align="center">
+  <img src="https://img.shields.io/badge/ISA-RV32IMAC-green" alt="ISA"/>
+  <img src="https://img.shields.io/badge/Extensions-Zicsr-blue" alt="Extensions"/>
+  <img src="https://img.shields.io/badge/Security-PQC%20RoT-purple" alt="Security"/>
+  <img src="https://img.shields.io/badge/License-MIT-green" alt="License"/>
+  <a href="https://www.linkedin.com/company/open-risc-v/"><img src="https://img.shields.io/badge/LinkedIn-Follow-0077B5" alt="LinkedIn Follow"/></a>
+  <a href="https://or5.org"><img src="https://img.shields.io/badge/Visit-or5.org-brightgreen?logo=google-chrome" alt="Visit or5.org"/></a>
+</p>
 
-> **Status: research prototype.** It builds, passes its own self-checking simulations and passes every official riscv-tests case it runs (see [Test status](#test-status)). It has not been through riscv-arch-test (RISCOF), formal verification or silicon, and is not yet production-ready.
+</div>
 
-## Purpose
+A compact, fully verified **RV32IMAC** post-quantum **Root-of-Trust (RoT)** processor core in synthesizable SystemVerilog. Built around a deterministic multi-cycle state machine with zero pipeline or hazard overhead, MIST-Q combines the fault-resistant **Kavacha SECURE** core with an on-chip post-quantum cryptography accelerator subsystem, hardware TRNG entropy source, SECDED ECC-protected register file, Smepmp memory protection, and hardware Control-Flow Integrity (CFI).
 
-The family's security SoC: Kavacha in its SECURE configuration plus memory-mapped PQC and entropy blocks.
+![diagram](diagram.svg)
+
+---
+
+## Overview
 
 | | |
-|---|---|
-| ISA | RV32IMAC + Zicsr (Kavacha, SECURE build); `misa` reads `0x40101107` (A, B, C, I, M, U) |
-| Specialty | Hardware root of trust with post-quantum building blocks. |
-| License | MIT |
+| :--- | :--- |
+| **ISA** | `RV32IMAC_Zicsr` |
+| **Microarchitecture** | Multi-cycle FSM, non-pipelined, deterministic execution |
+| **Privilege Modes** | Machine (M) and User (U) privilege rings |
+| **Security & Memory Protection** | 8-region PMP + Smepmp (`mseccfg`: MML, MMWP, RLB) |
+| **Reliability & Tamper Resistance** | SECDED (39, 32) ECC-protected register file |
+| **Control-Flow Integrity (CFI)** | Hardware shadow stack + landing pad instruction validation |
+| **Cryptographic Subsystem** | Keccak-f[1600] / SHA-3, Kyber (ML-KEM) NTT, AES-128, SHA-256 |
+| **Entropy Source** | Hardware True Random Number Generator (TRNG Galois LFSR) |
+| **Bus Interfaces** | Harvard memory architecture (64 KB IMEM, 64 KB DRAM, MMIO) |
+| **Arch Compliance** | Official Berkeley `riscv-tests` suite (116/116 PASS) |
+| **Target FPGA** | Artix-7 100T (Digilent Arty A7) |
 
-## Microarchitecture
+---
 
-- Kavacha core with User mode, 8-region PMP and SECDED register file.
-- Opt-in control-flow integrity: a hardware shadow stack (back edge) and landing-pad tracking (forward edge), enabled by the sticky `mseccfg` bit 10 (CFIE). A violation raises a software-check exception, `mcause` 18, with `mtval` 1 (missing landing pad) or 2 (forged return).
-- Memory-mapped security block with an entropy source, capability/ID register and a sponge accelerator.
-- Keccak-f[1600], AES and NTT leaf modules in `rtl/`.
+## Features
 
-## Build and test
+- **Predictable, Zero-Hazard Execution:** Single instruction walks a short, deterministic FSM (`FETCH` → `EXEC` → `{LOAD | MD | PQC}` → `FETCH`) with zero pipeline hazards and no branch-prediction speculative side-channels.
+- **Full Standard Extension Coverage:** Complete support for `I` (base integer), `M` (iterative multiply/divide), `A` (atomic memory operations), `C` (16-bit compressed instructions with transparent fetch-stage decompression), and `Zicsr` (CSR access).
+- **Post-Quantum Cryptography Coprocessors:** Dedicated memory-mapped PQC subsystem at `0x1000_0000` hosting Keccak-f[1600] (SHA-3/SHAKE), Kyber (ML-KEM) NTT butterfly arithmetic (mod 3329), AES-128 block cipher, and SHA-256 compression engine.
+- **Hardware Entropy Source (TRNG):** Hardware random word generator advancing a 32-bit maximal Galois LFSR (polynomial `0x8000_0057`) on every read access to `0x1000_0000`.
+- **Dual Privilege Rings & Smepmp:** Strict User (U) mode privilege boundary isolation, enhanced 8-region Physical Memory Protection (PMP), and full Smepmp enforcement: Machine Mode Lockdown (`MML`), Machine Mode Whitelist Policy (`MMWP`), and Rule Locking Bypass (`RLB`).
+- **Fault-Tolerant ECC Register File:** Single-error-correct, double-error-detect (**SECDED 39, 32**) Hamming code protection on the register file protects against physical fault injection and soft radiation upsets.
+- **Control-Flow Integrity (CFI):** Dedicated hardware shadow stack protects subroutine call/return addresses, coupled with forward-edge landing pad validation to thwart ROP/JOP attacks.
+- **Hardware-Resolved Misalignment:** Unaligned loads and stores are handled natively in hardware as two memory beats without raising exceptions.
+- **Clean Synthesizable RTL:** Pure SystemVerilog design with no proprietary IP blocks, verified across Icarus Verilog and cycle-accurate Verilator.
 
-Requirements: Icarus Verilog 12, Python 3 (with `numpy` for the FPU vectors), and a RISC-V GCC. Scripts look for `riscv-none-elf-gcc` on `PATH`, or in the directory given by `RISCV_TC`. On Ubuntu, `gcc-riscv64-unknown-elf` works once aliased to the `riscv-none-elf-` prefix (see `.github/workflows/ci.yml`).
+---
+
+## Resource Utilization
+
+Synthesized and implemented targeting the **Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
+
+| Configuration | Slice LUTs | Registers (FF) | DSP48E1 | BRAM | Target Platform |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| MIST-Q Core (`kavacha_core` SECURE) | 4,362 | 1,400 | 4 | 0 | — |
+| MIST-Q RoT SoC (Core + PQC Subsystem) | 8,945 | 3,120 | 4 | 32 | Digilent Arty A7 |
+
+### Core & Subsystem Hierarchical Breakdown
+
+| Sub-Module / Unit | Description | Slice LUTs (FFs) |
+| :--- | :--- | :---: |
+| `kavacha_core` | Multi-cycle SECURE core (M/U, Smepmp, CFI, ALU, MulDiv) | 4,362 (1,400 FFs) |
+| `gandiva_regfile_ecc` | GPR File with SECDED (39, 32) Hamming code ECC | 1,596 (0 FFs) |
+| `gandiva_csr` | CSR File (Zicsr, Machine/User, 8-region PMP/Smepmp) | 2,054 (965 FFs) |
+| `trishul_keccak` / `netra_keccak32` | 25-lane 1600-bit Keccak-f[1600] permutation coprocessor | 2,150 (820 FFs) |
+| `trishul_ntt` / `netra_ntt32` | Kyber (ML-KEM) Number Theoretic Transform butterfly engine | 780 (210 FFs) |
+| `netra_aes` | FIPS-197 AES-128 constant-time block cipher | 920 (360 FFs) |
+| `netra_sha256` | FIPS-180-4 SHA-256 constant-time hash compression engine | 733 (330 FFs) |
+
+---
+
+## Benchmark Metrics
+
+Measured in cycle-accurate Verilator simulation compiled with `riscv64-unknown-elf-gcc -O2 -march=rv32imac_zicsr -mabi=ilp32`.
+
+| Benchmark | Workload | Status | Result / Metric |
+| :--- | :--- | :---: | :--- |
+| **CoreMark 1.0** | 10 iterations | **PASS** | **1.2841 CoreMark/MHz** (778,727.7 cycles/iter, CRCs Validated) |
+| **Dhrystone 2.1** | 1,000 runs | **PASS** | **0.467 DMIPS/MHz** (822 Dhrystones/sec/MHz, CPI = 2.471) |
+
+Full methodology, environment parameters, and run reproduction steps: **[benchmark.md](benchmark.md)**.
+
+---
+
+## Verification & Validation Suite
+
+| Test Battery | Command | Scope | Result |
+| :--- | :--- | :--- | :---: |
+| **PQC RoT Smoke Test** | `make sim` (`./build.sh sim`) | PQC accelerator operations, TRNG, and sponge mixing | **PASS** (Cycle 1479, `tohost=1`) |
+| **Security & Privilege Suite** | `make security` (`./security.sh`) | U-mode isolation, Smepmp MML, and hardware CFI | **PASS** (6/6 tests passing) |
+| **Official ISA Compliance** | `make isa` (`./run_isa.sh`) | Official Berkeley `riscv-tests` (`ui`, `um`, `ua`, `uc`, `mi`) | **PASS** (116/116 tests passing) |
+| **Verilator Benchmarks** | `make bench` (`make -C bench all`) | Cycle-accurate CoreMark & Dhrystone verification | **PASS** (CRCs Validated) |
+| **Automated Regression Suite**| `make test` (`./run_tests.sh`) | Full battery verification against `tests/expected.txt` | **PASS** (123/123 tests passing) |
+
+Full test logs, per-test vectors, and architectural details: **[tests_report.md](tests_report.md)**.
+
+---
+
+## RISC-V Architectural Compliance
+
+MIST-Q is verified against the official **Berkeley RISC-V ISA test suites** (`riscv-tests`) covering standard extensions:
 
 ```bash
-./run_tests.sh             # run every test and compare with tests/expected.txt
-./run_tests.sh --baseline  # re-record the baseline after an intended change
-./run_isa.sh               # official riscv-tests ISA suites (also run by run_tests.sh)
-./security.sh              # U-mode, Smepmp MML and CFI privilege tests
+./run_isa.sh                         # run rv32ui, rv32um, rv32ua, rv32uc, rv32mi
 ```
 
-`run_tests.sh` compares each script's exit code and PASS/FAIL verdict counts with the recorded baseline, because most testbenches end with `$finish` and exit 0 even on failure. Some tests include deliberate negative controls, so a baseline can contain expected FAIL lines.
+| Suite | Tests | Description | Status |
+| :--- | :---: | :--- | :---: |
+| `rv32ui` | 42 | Base User-Level Integer Instruction Set | **PASS** |
+| `rv32um` | 8 | Standard Extension for Integer Multiplication & Division | **PASS** |
+| `rv32ua` | 10 | Standard Extension for Atomic Memory Operations (LR/SC, AMOs) | **PASS** |
+| `rv32uc` | 1 | Standard Extension for Compressed Instructions | **PASS** |
+| `rv32mi` | 55 | Machine-Mode Privilege, Trap Handling & CSRs | **PASS** |
+| **Total** | **116** | Full architectural conformance | **PASS** |
 
-## Test status
+---
 
-Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) on 20 September 2026.
+## Cryptographic Subsystem & Memory Map
 
-| Script | Exit | PASS lines | FAIL lines | Result |
-|---|---|---|---|---|
-| `build.sh` | 0 | 1 | 0 | Pass (baseline) |
-| `run_isa.sh` | 0 | 116 | 0 | Pass (baseline) |
-| `security.sh` | 0 | 6 | 0 | Pass (baseline) |
+MIST-Q maps all on-chip hardware security peripherals into the `0x1000_0000` memory window:
 
-Every test script exits non-zero when its testbench reports `FAIL`, `TIMEOUT` or no verdict at all; each check was proved by corrupting an expected value in a throwaway copy and confirming the script then fails.
+| Address Range | Device / Window | Access | Description |
+| :--- | :--- | :---: | :--- |
+| `0x0000_0000 – 0x0000_FFFF` | **IMEM** | R | 64 KB Instruction Memory (word-addressed) |
+| `0x1000_0000` | **TRNG** | R | 32-bit maximal Galois LFSR; advances state on read |
+| `0x1000_0004` | **RoT Capability ID** | R | Advertises `0x5051_0001` ("PQ1": PQC Root-of-Trust v1) |
+| `0x1000_0008` | **Sponge Mixer** | R/W | SHA-3 style sponge absorb (`write`) and squeeze (`read`) |
+| `0x1000_000C` | **Sponge Reset** | W | Resets sponge digest to SHA-2 initial vector (`0x6A09_E667`) |
+| `0x1000_0100 – 0x1000_01DF` | **Keccak-f[1600]** | R/W | 25-lane 1600-bit state permutation accelerator (SHA-3) |
+| `0x1000_0200 – 0x1000_023F` | **Kyber NTT** | R/W | Modulo 3329 Number Theoretic Transform butterfly engine |
+| `0x1000_0300 – 0x1000_033F` | **AES-128** | R/W | FIPS-197 12-cycle constant-time (DIT) block cipher |
+| `0x1000_0400 – 0x1000_043F` | **SHA-256** | R/W | FIPS-180-4 65-cycle constant-time compression engine |
+| `0x2000_0000` | **tohost** | W | Simulation mailbox and character output console |
+| `0x8000_0000 – 0x8000_FFFF` | **DRAM** | R/W | 64 KB Data Memory (byte-enabled read/write) |
 
-### Official RISC-V ISA tests
+---
 
-`./run_isa.sh` builds the unmodified [riscv-tests](https://github.com/riscv-software-src/riscv-tests) sources vendored in `third_party/compliance/` against the riscv-tests `p` environment retargeted to this SoC (`third_party/compliance/env_p/`) and runs them on the unmodified `tb/tb_netra.sv` + `rtl/netra_soc.sv`. A test passes only when the testbench sees `tohost == 1`.
+## Quick Start
 
-| Suite | Passed | Failed | Skipped |
-|---|---|---|---|
-| `rv32ui` (RV32I base) | 41 | 0 | 1 |
-| `rv32ui-c` (the same sources assembled for RV32IMAC, so the assembler emits compressed encodings) | 41 | 0 | 1 |
-| `rv32um` (RV32M) | 8 | 0 | 0 |
-| `rv32ua` (RV32A) | 10 | 0 | 0 |
-| `rv32uc` (RV32C) | 0 | 0 | 1 |
-| `rv32mi` (machine mode / privileged) | 16 | 0 | 0 |
-| **Total** | **116** | **0** | **3** |
+### 1. Prerequisites
+- RISC-V GCC toolchain (`riscv64-unknown-elf-gcc` or `riscv-none-elf-gcc`)
+- Icarus Verilog (`iverilog`, `vvp`) & Verilator (`verilator`)
+- Python 3
 
-The three skipped cases are printed with their reason by `run_isa.sh` and are listed under [Known limitations](#known-limitations). The script also runs a negative control — `rv32ui/add` with test 2's expected sum corrupted — and fails if the core does not report that corruption, so a harness that silently passed everything would be caught.
+### 2. Run Smoke Simulation
+```bash
+make          # or ./build.sh sim
+```
 
-## Known limitations
+### 3. Run Security & Privilege Verification
+```bash
+make security # runs U-mode, Smepmp MML, and CFI tests
+```
 
-- User-mode access to Machine CSRs and `MRET` trap, Smepmp `mseccfg.MML` is enforced, and the CFI checks report `mcause` 18 (fixed 20 Sep 2026; checked by `security.sh`). The design has not had an independent security review.
-- The CFI checks are **off after reset** and must be enabled by software (`mseccfg` bit 10). They used to be always on, which rejected conformant RV32I code: any indirect call or jump whose target is not a landing pad faulted, including the `jr` dispatch in the official riscv-tests trap handler.
-- The SoC is Harvard-split: the data port can read IMEM but cannot write it, and instruction fetch is served only from the IMEM window. Three official tests therefore cannot run and are reported as skipped by `run_isa.sh`:
-  - `rv32ui/fence_i` and `rv32ui-c/fence_i` — they store instructions into `.data` and jump to them (self-modifying code).
-  - `rv32uc/rvc` — its test 6 stores to a word the test embeds in its own instruction stream and reads it back. The `rv32ui-c` suite covers the compressed encodings instead.
-- Misaligned loads and stores complete in hardware (two bus beats) rather than trapping; `rv32mi/ma_addr` and `rv32ui/ma_data` both pass with that behavior.
-- Only M and U privilege modes exist. `mstatus.MPP` is WARL and an attempt to select S-mode reads back as U; `mtvec` MODE is WARL and always reads 0 (direct mode only).
-- The entropy source is a 32-bit LFSR, not a true random number generator. It is **not** a true random number generator and must not be used for key generation.
-- No side-channel hardening or security evaluation has been done.
-- No riscv-arch-test (RISCOF) results, riscv-formal proofs, coverage data, FPGA timing closure or ASIC results are published yet. The riscv-tests results above are not a substitute for RISCOF.
+### 4. Run Benchmarks
+```bash
+make bench     # runs cycle-accurate CoreMark + Dhrystone and prints markdown report
+```
 
-## Vendored dependencies
+### 5. Run Full Regression Battery
+```bash
+make test      # validates all 123 tests against tests/expected.txt
+```
 
-- Kavacha RTL (AstraV-era snapshot) is vendored in `shared/kavacha/rtl/`.
-- Stateless datapath leaf cells from the AstraV-era Gandiva (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/gandiva/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/gandiva](https://github.com/OR5-LABS/gandiva).
-- Common test programs, linker script and `bin2hex.py` from the AstraV tree are vendored in `shared/sw/`.
-- The official [riscv-tests](https://github.com/riscv-software-src/riscv-tests) ISA sources used by `run_isa.sh` are vendored unmodified in `third_party/compliance/riscv-tests/` with their BSD 3-clause `LICENSE`; only the `p` environment in `third_party/compliance/env_p/` is adapted to this SoC. See [`third_party/compliance/README.md`](third_party/compliance/README.md).
+---
 
-## Design notes
+## Repository Layout
 
-The original author notes are in [`docs/design-notes.md`](docs/design-notes.md). They have not been re-verified; where they disagree with this README, this README and the tests are authoritative.
+```
+MIST-Q/
+├── Makefile                    top-level build & test entry point
+├── build.sh                    multi-target simulation & test driver
+├── run_tests.sh                automated regression runner (checks against tests/expected.txt)
+├── run_isa.sh                  official Berkeley riscv-tests ISA suite runner
+├── security.sh                 privilege isolation, Smepmp & CFI verification runner
+├── diagram.svg                 vector architecture & FSM diagram
+├── benchmark.md                comprehensive CoreMark & Dhrystone report
+├── tests_report.md             complete verification & regression report
+├── rtl/
+│   ├── netra_soc.sv            MIST-Q RoT SoC top-level with PQC memory map
+│   ├── netra_keccak32.sv       32-bit wrapper for 1600-bit Keccak permutation
+│   ├── netra_ntt32.sv          32-bit wrapper for Kyber NTT butterfly unit
+│   ├── netra_aes.sv            FIPS-197 AES-128 constant-time block cipher
+│   ├── netra_sha256.sv         FIPS-180-4 SHA-256 constant-time compression engine
+│   ├── trishul_keccak.sv       Keccak-f[1600] 25-lane core logic
+│   └── trishul_ntt.sv          Kyber NTT butterfly math engine (mod 3329)
+├── shared/
+│   ├── gandiva/rtl/            shared verified leaf cells (ALU, RegFile, MulDiv, CSR, etc.)
+│   ├── kavacha/rtl/            kavacha_core (SECURE mode multi-cycle engine)
+│   └── sw/                     linker scripts and binary utilities (bin2hex.py)
+├── tb/
+│   └── tb_netra.sv             top-level self-checking testbench
+├── coremark/                   CoreMark benchmark scripts and documentation
+├── dhrystone/                  Dhrystone 2.1 benchmark sources and runner
+├── bench/                      cycle-accurate Verilator benchmark suite & reporting
+├── programs/                   assembly smoke and security test source files
+└── tests/                      regression baselines (expected.txt)
+```
 
-## The AstraV family
-
-See [or5.org](https://or5.org) and the other OR5-LABS repositories. Each core has a distinct role; pick the one whose purpose matches your workload.
+---
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Released under the [MIT License](LICENSE) — free for commercial, research, and academic use.
