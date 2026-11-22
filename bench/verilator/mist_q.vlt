@@ -1,0 +1,9 @@
+`verilator_config
+lint_off -rule UNOPTFLAT
+lint_off -rule WIDTHEXPAND
+lint_off -rule WIDTHTRUNC
+lint_off -rule CASEINCOMPLETE
+lint_off -rule SYNCASYNCNET
+lint_off -rule CMPCONST
+lint_off -rule LATCH
+lint_off -rule PINMISSING

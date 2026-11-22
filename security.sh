@@ -8,8 +8,37 @@
 # TIMEOUT or a missing verdict all fail the script: $finish always exits 0).
 set -uo pipefail
 cd "$(dirname "$0")"
-TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
-GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
+
+TC="${RISCV_TC:-}"
+GCC=""
+OBJCOPY=""
+PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
+
+if [[ -n "$TC" && -x "$TC/riscv-none-elf-gcc" ]]; then
+  GCC="$TC/riscv-none-elf-gcc"
+  OBJCOPY="$TC/riscv-none-elf-objcopy"
+elif [[ -n "$TC" && -x "$TC/riscv64-unknown-elf-gcc" ]]; then
+  GCC="$TC/riscv64-unknown-elf-gcc"
+  OBJCOPY="$TC/riscv64-unknown-elf-objcopy"
+elif command -v riscv-none-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv-none-elf-gcc)
+  OBJCOPY=$(command -v riscv-none-elf-objcopy)
+elif command -v riscv64-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-unknown-elf-gcc)
+  OBJCOPY=$(command -v riscv64-unknown-elf-objcopy)
+elif command -v riscv64-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-elf-gcc)
+  OBJCOPY=$(command -v riscv64-elf-objcopy)
+elif command -v riscv32-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv32-unknown-elf-gcc)
+  OBJCOPY=$(command -v riscv32-unknown-elf-objcopy)
+fi
+
+if [[ -z "$GCC" ]]; then
+  echo "ERROR: RISC-V GCC not found."
+  exit 1
+fi
+
 VVP="${VVP:-vvp}"
 mkdir -p sim programs/build
 [ -x sim/tb_netra ] || bash build.sh > /dev/null || { echo "SECURITY: build.sh failed"; exit 1; }
@@ -19,7 +48,7 @@ for t in upriv mml cfi; do
   if ! "$GCC" -march=rv32imc_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,-Ttext=0 \
          "sw/${t}_test.S" -o "programs/build/${t}.elf" ||
      ! "$OBJCOPY" -O binary -j .text "programs/build/${t}.elf" "programs/build/${t}.bin" ||
-     ! python shared/sw/bin2hex.py "programs/build/${t}.bin" "programs/build/${t}.hex" > /dev/null; then
+     ! "$PYTHON" shared/sw/bin2hex.py "programs/build/${t}.bin" "programs/build/${t}.hex" > /dev/null; then
     echo "SECURITY ${t}: FAIL (build error)"; status=1; continue
   fi
   "$VVP" sim/tb_netra +IMEM="$(pwd)/programs/build/${t}.hex" | tee "sim/${t}.log"

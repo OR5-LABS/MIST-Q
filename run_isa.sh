@@ -21,8 +21,37 @@
 # negative control does not behave as designed.
 set -uo pipefail
 cd "$(dirname "$0")"
-TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
-GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
+
+TC="${RISCV_TC:-}"
+GCC=""
+OBJCOPY=""
+PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
+
+if [[ -n "$TC" && -x "$TC/riscv-none-elf-gcc" ]]; then
+  GCC="$TC/riscv-none-elf-gcc"
+  OBJCOPY="$TC/riscv-none-elf-objcopy"
+elif [[ -n "$TC" && -x "$TC/riscv64-unknown-elf-gcc" ]]; then
+  GCC="$TC/riscv64-unknown-elf-gcc"
+  OBJCOPY="$TC/riscv64-unknown-elf-objcopy"
+elif command -v riscv-none-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv-none-elf-gcc)
+  OBJCOPY=$(command -v riscv-none-elf-objcopy)
+elif command -v riscv64-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-unknown-elf-gcc)
+  OBJCOPY=$(command -v riscv64-unknown-elf-objcopy)
+elif command -v riscv64-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-elf-gcc)
+  OBJCOPY=$(command -v riscv64-elf-objcopy)
+elif command -v riscv32-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv32-unknown-elf-gcc)
+  OBJCOPY=$(command -v riscv32-unknown-elf-objcopy)
+fi
+
+if [[ -z "$GCC" ]]; then
+  echo "ERROR: RISC-V GCC not found."
+  exit 1
+fi
+
 VVP="${VVP:-vvp}"
 CMP=third_party/compliance; ENV=$CMP/env_p
 SUITES="${*:-rv32ui rv32ui-c rv32um rv32uc rv32ua rv32mi}"
