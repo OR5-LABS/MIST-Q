@@ -6,7 +6,7 @@
 //   • DRAM enlarged to 64 KB (16384 words) at 0x8000_0000 /* verilator public_flat_rw */
 //   • Memories annotated /* verilator public_flat_rw */ for C++ hex preloading
 //   • tohost / tohost_we exposed as top-level outputs
-//   • Integrates kavacha_core (SECURE=1) + PQC subsystem (TRNG, Keccak, NTT, AES, SHA256)
+//   • Integrates mist_es_core (SECURE=1) + PQC subsystem (TRNG, Keccak, NTT, AES, SHA256)
 //
 // Address map:
 //   IMEM   0x0000_0000 – 0x0000_FFFF  (64 KB, 16384 words)
@@ -55,7 +55,7 @@ module bench_top
   logic [4:0]      retire_rd;
 
   // ---- secure core (SECURE=1: M/U + PMP + regfile ECC) ---------------------
-  kavacha_core #(.SECURE(1'b1)) u_core (
+  mist_es_core #(.SECURE(1'b1)) u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),

@@ -1,18 +1,18 @@
 // ============================================================================
-// kavacha_axil.sv — AXI4-Lite bus integration for Kavacha (PicoRV32-style
+// mist_es_axil.sv — AXI4-Lite bus integration for MIST-ES (PicoRV32-style
 // drop-in). Three modules:
-//   * kavacha_axil_master : wraps kavacha_core, turns its fetch/load/store
+//   * mist_es_axil_master : wraps mist_es_core, turns its fetch/load/store
 //     requests into AXI4-Lite read/write transactions, and drives mem_stall
 //     from the AXI handshake (so the core waits for the bus).
 //   * axil_bram_slave     : an AXI4-Lite slave with unified IMEM/DRAM + tohost.
-//   * kavacha_axil_soc    : connects master <-> slave over real AXI4-Lite wires.
+//   * mist_es_axil_soc    : connects master <-> slave over real AXI4-Lite wires.
 //
 // This closes the last PicoRV32 gap: the CPU now talks a standard bus.
 // ============================================================================
 `include "gandiva_pkg.sv"
 
 // ---------------------------------------------------------------------------
-module kavacha_axil_master
+module mist_es_axil_master
   import gandiva_pkg::*;
 #( parameter logic [XLEN-1:0] RESET_PC = 32'h0 )
 ( input logic clk, rst,
@@ -29,7 +29,7 @@ module kavacha_axil_master
   logic [3:0]  dmem_be;
   logic        rv, rwe; logic [4:0] rrd; logic [31:0] rpc,rin,rval;
 
-  kavacha_core #(.RESET_PC(RESET_PC)) u_core (
+  mist_es_core #(.RESET_PC(RESET_PC)) u_core (
     .clk(clk), .rst(rst), .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we), .dmem_be(dmem_be),
     .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
@@ -131,13 +131,13 @@ module axil_bram_slave
 endmodule
 
 // ---------------------------------------------------------------------------
-module kavacha_axil_soc
+module mist_es_axil_soc
   import gandiva_pkg::*;
 ( input logic clk, rst, output logic [31:0] tohost, output logic tohost_we );
   logic [31:0] awaddr,wdata,araddr,rdata; logic [3:0] wstrb; logic [1:0] bresp,rresp;
   logic awvalid,awready,wvalid,wready,bvalid,bready,arvalid,arready,rvalid,rready;
 
-  kavacha_axil_master #(.RESET_PC(32'h0)) u_m (.clk(clk),.rst(rst),
+  mist_es_axil_master #(.RESET_PC(32'h0)) u_m (.clk(clk),.rst(rst),
     .awaddr(awaddr),.awvalid(awvalid),.awready(awready),
     .wdata(wdata),.wstrb(wstrb),.wvalid(wvalid),.wready(wready),
     .bresp(bresp),.bvalid(bvalid),.bready(bready),

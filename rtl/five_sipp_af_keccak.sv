@@ -1,5 +1,5 @@
 // ============================================================================
-// trishul_keccak.sv — Keccak-f[1600] permutation accelerator (PQC).
+// five_sipp_af_keccak.sv — Keccak-f[1600] permutation accelerator (PQC).
 // 64-bit MMIO: each lane is naturally one MMIO word.
 //
 // Memory map (offset within block base):
@@ -10,7 +10,7 @@
 
 `default_nettype none
 
-module trishul_keccak (
+module five_sipp_af_keccak (
   input  logic        clk, rst,
   input  logic [11:0] addr,
   input  logic [63:0] wdata,

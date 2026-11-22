@@ -1,7 +1,7 @@
 // ============================================================================
-// kavacha_core.sv — RV32IM, MULTI-CYCLE (non-pipelined) area-optimized core.
+// mist_es_core.sv — RV32IM, MULTI-CYCLE (non-pipelined) area-optimized core.
 //
-// Kavacha ("armour") is the AstraV family's tiny/area class — the archetype of
+// MIST-ES ("armour") is the AstraV family's tiny/area class — the archetype of
 // PicoRV32 / SERV / ARM Cortex-M0: one instruction at a time through a small
 // FSM, no pipeline, no forwarding, no hazard logic. It trades throughput for
 // minimal area and trivially-provable correctness, and reuses the family's
@@ -15,7 +15,7 @@
 // ============================================================================
 `include "gandiva_pkg.sv"
 
-module kavacha_core
+module mist_es_core
   import gandiva_pkg::*;
 #(
   parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000,
@@ -208,7 +208,7 @@ module kavacha_core
   // PQShield class). All are combinational & single-cycle: they commit in
   // S_EXEC exactly like an ALU op, write rd, and NEVER touch memory. Each is
   // decoded from an encoding the shared base decoder marks illegal, so the RV32
-  // base decode stays byte-identical for every other core and Kavacha stays
+  // base decode stays byte-identical for every other core and MIST-ES stays
   // 61/61 (crypto only lights up on currently-illegal opcodes).
   wire [6:0] c_op     = instr[6:0];
   wire [6:0] c_funct7 = instr[31:25];
@@ -367,7 +367,7 @@ module kavacha_core
   // ==========================================================================
   // CFI — Control-Flow Integrity (Zicfiss shadow stack + Zicfilp landing pads)
   //   The RISC-V analog of ARM PACBTI / Intel CET. SECURE-only: on a non-secure
-  //   Kavacha (and the shared compliance build, SECURE=0) every wire below is
+  //   MIST-ES (and the shared compliance build, SECURE=0) every wire below is
   //   tied off so behaviour is byte-identical (the generate block is empty).
   //
   //   Back-edge (Zicfiss): a hardware shadow stack (a protected array the ISA
@@ -529,7 +529,7 @@ module kavacha_core
   wire acc_fault = acc_fetch_fault | acc_load_fault | acc_store_fault;
 
   // a valid AMO or crypto op decodes illegal in the shared base decoder — the
-  // instruction is legal on Kavacha, so suppress the base decoder's illegal here.
+  // instruction is legal on MIST-ES, so suppress the base decoder's illegal here.
   // SECURE: in U-mode, a CSR whose privilege field (addr[9:8]) is not User, and
   // MRET, are illegal instructions. Debug-mode CSR access is unaffected.
   wire priv_fault  = SECURE && (cur_priv == 2'b00) &&

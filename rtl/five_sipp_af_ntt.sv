@@ -1,5 +1,5 @@
 // ============================================================================
-// trishul_ntt.sv — Kyber NTT butterfly accelerator (q = 3329).
+// five_sipp_af_ntt.sv — Kyber NTT butterfly accelerator (q = 3329).
 //
 // Computes one Cooley-Tukey butterfly per access:
 //   result_a = (a + zeta·b) mod q
@@ -21,7 +21,7 @@
 
 `default_nettype none
 
-module trishul_ntt (
+module five_sipp_af_ntt (
   input  logic        clk, rst,
   input  logic [5:0]  addr,        // 64-byte window
   input  logic [63:0] wdata,

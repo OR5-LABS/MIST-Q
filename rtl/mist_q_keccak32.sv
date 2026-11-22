@@ -1,6 +1,6 @@
 // ============================================================================
-// mist_q_keccak32.sv — 32-bit MMIO wrapper around the verified Trishul
-// Keccak-f[1600] permutation core (trishul_keccak.sv, 64-bit / 25 lanes).
+// mist_q_keccak32.sv — 32-bit MMIO wrapper around the verified Five-SIPP-AF
+// Keccak-f[1600] permutation core (five_sipp_af_keccak.sv, 64-bit / 25 lanes).
 //
 // MIST-Q's data bus is 32 bits, so every 64-bit Keccak lane is exposed as TWO
 // 32-bit words: lane[i] low @ base + i*8, high @ base + i*8 + 4. The ctrl and
@@ -36,7 +36,7 @@ module mist_q_keccak32 (
   logic [63:0] k_rdata;
   logic        k_busy;
 
-  trishul_keccak u_keccak (
+  five_sipp_af_keccak u_keccak (
     .clk(clk), .rst(rst),
     .addr(k_addr), .wdata(k_wdata), .we(k_we),
     .rdata(k_rdata), .busy(k_busy)

@@ -3,15 +3,15 @@
 //
 // MIST-Q is the AstraV family's SECURITY / PQC class — the OpenTitan- and
 // PQShield-analogue. It composes VERIFIED family pieces into one secure enclave:
-//   * kavacha_core in SECURE mode  — M/U privilege, 8-region PMP (ePMP), and
+//   * mist_es_core in SECURE mode  — M/U privilege, 8-region PMP (ePMP), and
 //     SECDED-ECC-protected GPRs (fault + tamper resistance);
 //   * a memory-mapped PQC / entropy block (this file) exposing a hardware TRNG,
 //     a capability/ID register that advertises the PQC root-of-trust, and a
 //     SHA-3-style sponge-mix accelerator (the hook for a full Keccak-f[1600] +
-//     Kyber-NTT drop-in, both of which already exist as leaf modules in Trishul).
+//     Kyber-NTT drop-in, both of which already exist as leaf modules in Five-SIPP-AF).
 //
 // Address map (family-consistent):  IMEM @0 · PQC @0x1000_0000 · tohost
-// @0x2000_0000 · DRAM @0x8000_0000. Kavacha itself is UNTOUCHED — this is a new
+// @0x2000_0000 · DRAM @0x8000_0000. MIST-ES itself is UNTOUCHED — this is a new
 // top-level, so there is zero regression risk to the existing cores.
 // ============================================================================
 `include "gandiva_pkg.sv"
@@ -45,7 +45,7 @@ module mist_q_soc
   logic [3:0]      dmem_be;
 
   // ---- secure core (SECURE=1: M/U + PMP + regfile ECC) ---------------------
-  kavacha_core #(.SECURE(1'b1)) u_core (
+  mist_es_core #(.SECURE(1'b1)) u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
@@ -81,7 +81,7 @@ module mist_q_soc
   wire [3:0]  pqc_off = dmem_addr[3:0];
   wire        in_pqc  = (dmem_addr[31:16] == PQC_BASE[31:16]);
 
-  // ---- real Keccak-f[1600] sub-block (verified Trishul core, 32-bit wrapped)
+  // ---- real Keccak-f[1600] sub-block (verified Five-SIPP-AF core, 32-bit wrapped)
   //   PQC_BASE + 0x100 .. + 0x1DF : 25 lanes (i*8 low, i*8+4 high),
   //   ctrl @ +0x1D0, status @ +0x1D8. Selected when PQC offset[11:8] == 1.
   wire         in_keccak = in_pqc && (dmem_addr[11:8] == 4'h1);
@@ -98,7 +98,7 @@ module mist_q_soc
     .busy(keccak_busy)
   );
 
-  // ---- real Kyber (ML-KEM) NTT butterfly sub-block (verified Trishul core,
+  // ---- real Kyber (ML-KEM) NTT butterfly sub-block (verified Five-SIPP-AF core,
   //   32-bit wrapped). PQC_BASE + 0x200 window; selected when offset[11:8]==2.
   //   +0x00 W a · +0x08 W b · +0x10 W zeta · +0x18 R res_a · +0x20 R res_b ·
   //   +0x28 R prod_mod · +0x30 R q(=3329). Single-cycle combinational reads.

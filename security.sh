@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# security.sh — run the Kavacha SECURE privilege tests on the MIST-Q SoC:
+# security.sh — run the MIST-ES SECURE privilege tests on the MIST-Q SoC:
 #   sw/upriv_test.S  U-mode access to M-level CSRs and MRET must trap
 #   sw/mml_test.S    Smepmp machine mode lockdown (mseccfg.MML) rules
 #   sw/cfi_test.S    control-flow integrity: opt-in via mseccfg.CFIE, and a
