@@ -15,7 +15,7 @@ void* malloc(size_t size) {
 
 /*
  * 2. Timer and instruction counter functions using hardware CSRs.
- * Kavacha in MIST-Q implements standard Zicsr: mcycle and minstret.
+ * MIST-ES in MIST-Q implements standard Zicsr: mcycle and minstret.
  */
 static inline uint32_t get_mcycle(void) {
     uint32_t v;

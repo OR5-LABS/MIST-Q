@@ -8,17 +8,17 @@
 
 ## Purpose
 
-The family's security SoC: Kavacha in its SECURE configuration plus memory-mapped PQC and entropy blocks.
+The family's security SoC: MIST-ES in its SECURE configuration plus memory-mapped PQC and entropy blocks.
 
 | | |
 |---|---|
-| ISA | RV32IMC (Kavacha, SECURE build) |
+| ISA | RV32IMC (MIST-ES, SECURE build) |
 | Specialty | Hardware root of trust with post-quantum building blocks. |
 | License | MIT |
 
 ## Microarchitecture
 
-- Kavacha core with User mode, 8-region PMP and SECDED register file.
+- MIST-ES core with User mode, 8-region PMP and SECDED register file.
 - Memory-mapped security block with an entropy source, capability/ID register and a sponge accelerator.
 - Keccak-f[1600], AES and NTT leaf modules in `rtl/`.
 
@@ -43,14 +43,14 @@ Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) o
 
 ## Known limitations
 
-- **Not yet a secure root of trust.** It inherits Kavacha's SECURE-build gaps: User-mode access to Machine CSRs and `MRET` is not trapped, and `mseccfg.MML` is not enforced.
+- **Not yet a secure root of trust.** It inherits MIST-ES's SECURE-build gaps: User-mode access to Machine CSRs and `MRET` is not trapped, and `mseccfg.MML` is not enforced.
 - The entropy source is a 32-bit LFSR, not a true random number generator. It is **not** a true random number generator and must not be used for key generation.
 - No side-channel hardening or security evaluation has been done.
 - No riscv-arch-test (RISCOF) results, riscv-formal proofs, coverage data, FPGA timing closure or ASIC results are published yet.
 
 ## Vendored dependencies
 
-- Kavacha RTL (AstraV-era snapshot) is vendored in `shared/kavacha/rtl/`.
+- MIST-ES RTL (AstraV-era snapshot) is vendored in `shared/mist_es/rtl/`.
 - Stateless datapath leaf cells from the AstraV-era Gandiva (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/gandiva/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/gandiva](https://github.com/OR5-LABS/gandiva).
 - Common test programs, linker script and `bin2hex.py` from the AstraV tree are vendored in `shared/sw/`.
 

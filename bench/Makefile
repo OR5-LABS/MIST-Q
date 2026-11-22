@@ -10,7 +10,7 @@ BENCH_DIR   := .
 ROOT_DIR    := ..
 RTL_DIR     := $(ROOT_DIR)/rtl
 SHARED_RTL  := $(ROOT_DIR)/shared/gandiva/rtl
-KAVACHA_RTL := $(ROOT_DIR)/shared/kavacha/rtl
+KAVACHA_RTL := $(ROOT_DIR)/shared/mist_es/rtl
 
 BUILD_DIR   := $(BENCH_DIR)/build
 V_BUILD_DIR := $(BUILD_DIR)/verilator
@@ -75,10 +75,10 @@ VERILATOR_SV := \
     shared/gandiva/rtl/gandiva_branch.sv \
     shared/gandiva/rtl/gandiva_decode.sv \
     shared/gandiva/rtl/gandiva_pmp.sv \
-    shared/kavacha/rtl/kavacha_core.sv \
-    rtl/trishul_keccak.sv \
+    shared/mist_es/rtl/mist_es_core.sv \
+    rtl/five_sipp_af_keccak.sv \
     rtl/mist_q_keccak32.sv \
-    rtl/trishul_ntt.sv \
+    rtl/five_sipp_af_ntt.sv \
     rtl/mist_q_ntt32.sv \
     rtl/mist_q_aes.sv \
     rtl/mist_q_sha256.sv \
@@ -100,7 +100,7 @@ $(SIM_BIN): $(VERILATOR_SV:%=$(ROOT_DIR)/%) $(BENCH_DIR)/$(VERILATOR_CPP) | $(SI
 	    --cc --exe --build -O2 -fno-life --public-flat-rw -CFLAGS "-O2 -std=c++17" \
 	    --top-module bench_top \
 	    -I$(ROOT_DIR)/shared/gandiva/rtl \
-	    -I$(ROOT_DIR)/shared/kavacha/rtl \
+	    -I$(ROOT_DIR)/shared/mist_es/rtl \
 	    -I$(ROOT_DIR)/rtl \
 	    -Wno-lint -Wno-UNOPTFLAT -Wno-fatal \
 	    $(BENCH_DIR)/verilator/mist_q.vlt \

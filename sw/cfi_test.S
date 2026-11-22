@@ -1,4 +1,4 @@
-// cfi_test.S — Kavacha control-flow-integrity checks on the MIST-Q SoC.
+// cfi_test.S — MIST-ES control-flow-integrity checks on the MIST-Q SoC.
 //
 //   Phase A (mseccfg.CFIE = 0): an indirect jump whose target is not a landing
 //     pad must NOT fault — CFI is opt-in, so conformant RV32I code still runs.

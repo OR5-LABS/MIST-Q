@@ -24,7 +24,7 @@ Every test target across the MIST-Q repository was executed systematically. All 
 
 ## 1. Core Functional & Cryptographic RoT Tests
 
-These targets test the integrated Kavacha SECURE core datapath, FSM control logic, memory-mapped PQC subsystem (TRNG, Keccak-1600, Kyber NTT, AES-128, SHA-256), SECDED (39, 32) ECC register file, and hardware shadow stack.
+These targets test the integrated MIST-ES SECURE core datapath, FSM control logic, memory-mapped PQC subsystem (TRNG, Keccak-1600, Kyber NTT, AES-128, SHA-256), SECDED (39, 32) ECC register file, and hardware shadow stack.
 
 | Target | Command | Test Type | Cycles / Details | Verdict |
 | :--- | :--- | :--- | :--- | :---: |

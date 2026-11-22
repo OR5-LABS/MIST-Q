@@ -1,6 +1,6 @@
 // ============================================================================
-// mist_q_ntt32.sv — 32-bit MMIO wrapper around the verified Trishul Kyber
-// (ML-KEM, FIPS-203) NTT butterfly core (trishul_ntt.sv, q = 3329).
+// mist_q_ntt32.sv — 32-bit MMIO wrapper around the verified Five-SIPP-AF Kyber
+// (ML-KEM, FIPS-203) NTT butterfly core (five_sipp_af_ntt.sv, q = 3329).
 //
 // One Cooley-Tukey butterfly per access:
 //   res_a = (a + zeta*b) mod q
@@ -30,13 +30,13 @@ module mist_q_ntt32 (
   output logic [31:0] rdata
 );
 
-  // The inner Trishul NTT core uses a 6-bit (64-byte) window on addr[5:3].
+  // The inner Five-SIPP-AF NTT core uses a 6-bit (64-byte) window on addr[5:3].
   logic [5:0]  n_addr;
   logic [63:0] n_wdata;
   logic        n_we;
   logic [63:0] n_rdata;
 
-  trishul_ntt u_ntt (
+  five_sipp_af_ntt u_ntt (
     .clk(clk), .rst(rst),
     .addr(n_addr), .wdata(n_wdata), .we(n_we),
     .rdata(n_rdata)

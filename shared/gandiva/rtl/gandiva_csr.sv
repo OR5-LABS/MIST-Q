@@ -54,7 +54,7 @@ module gandiva_csr
   // A programmable counter counts when its mhpmeventN selector matches an event
   // that is occurring this cycle. ev_cycle is implicitly always high (free-run).
   // Plain inputs (tie 0 if unused) — cores that share this leaf cell but don't
-  // drive HPM events (kavacha/takshaka/agni/chakra/sharanga) leave them unconnected,
+  // drive HPM events (mist_es/takshaka/mist_fe/chakra/mist_ep1) leave them unconnected,
   // exactly like irq_* below. (No SV default-port value: sv2v emits those as regs,
   // which yosys rejects as "input port declared as register" and blocks synthesis.)
   input  logic              ev_branch,     // a branch retired
@@ -92,7 +92,7 @@ module gandiva_csr
   logic [127:0]    pmpcfg_r;        // 16 pmpNcfg bytes
   logic [511:0]    pmpaddr_r;       // 16 pmpaddrN words
   logic [2:0]      mseccfg;         // ePMP: {RLB[2], MMWP[1], MML[0]}
-  // mseccfg bit 10 (CFIE): a Kavacha-specific sticky enable for the core's
+  // mseccfg bit 10 (CFIE): a MIST-ES-specific sticky enable for the core's
   // control-flow-integrity checks. This core does not implement architectural
   // Zicfilp/Zicfiss, so no architectural enable bit is claimed; software opts
   // in, and (like MML/MMWP) the bit cannot be cleared once set.

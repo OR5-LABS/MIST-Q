@@ -57,7 +57,7 @@
   <line x1="20" y1="36" x2="260" y2="36" stroke="#ced4da" stroke-width="1.5"/>
   
   <rect x="20" y="46" width="240" height="42" rx="6" fill="#e8f4f8" stroke="#17a2b8" stroke-width="1.5"/>
-  <text x="140" y="64" text-anchor="middle" font-size="12" font-weight="bold" fill="#0c5460">Kavacha SECURE Core</text>
+  <text x="140" y="64" text-anchor="middle" font-size="12" font-weight="bold" fill="#0c5460">MIST-ES SECURE Core</text>
   <text x="140" y="80" text-anchor="middle" font-size="10" fill="#495057">M/U rings, 8-region ePMP &amp; Smepmp MML</text>
   
   <rect x="20" y="96" width="240" height="42" rx="6" fill="#e2e3e5" stroke="#383d41" stroke-width="1.5"/>

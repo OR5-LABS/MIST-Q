@@ -101,7 +101,7 @@ def write_report(results_dir: Path, iterations: int):
         f"- **Core Architecture:** Multi-Cycle FSM (Deterministic, Non-Pipelined)",
         f"- **ISA Extensions:** RV32IMAC_Zicsr",
         f"- **PQC Hardware Accelerators:** Keccak-f[1600], Kyber NTT, AES-128, SHA-256, TRNG",
-        f"- **Security Profile:** Kavacha SECURE mode (M/U privilege, 8-region PMP, SECDED ECC regfile, CFI)",
+        f"- **Security Profile:** MIST-ES SECURE mode (M/U privilege, 8-region PMP, SECDED ECC regfile, CFI)",
         "",
         "---",
         "*Benchmark report generated automatically by MIST-Q evaluation suite.*",
