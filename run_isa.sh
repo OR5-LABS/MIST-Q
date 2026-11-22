@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run_isa.sh -- build & run the OFFICIAL riscv-tests suites for the ISA MIST-Q
-# claims (RV32IMAC + Zicsr, on the vendored AstraV-era MIST-ES core in SECURE
+# claims (RV32IMAC + Zicsr, on the vendored OR5-era MIST-ES core in SECURE
 # mode): rv32ui rv32um rv32uc rv32ua rv32mi, plus "rv32ui-c": the rv32ui
 # sources assembled for RV32IMAC so the assembler emits compressed encodings
 # (c.addi/c.lw/c.sw/c.j/c.beqz/...) throughout the base integer suite.

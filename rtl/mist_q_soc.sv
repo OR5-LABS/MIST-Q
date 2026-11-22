@@ -1,7 +1,7 @@
 // ============================================================================
 // mist_q_soc.sv — "MIST-Q" (Shiva's eye): a post-quantum Root-of-Trust core.
 //
-// MIST-Q is the AstraV family's SECURITY / PQC class — the OpenTitan- and
+// MIST-Q is the OR5 family's SECURITY / PQC class — the OpenTitan- and
 // PQShield-analogue. It composes VERIFIED family pieces into one secure enclave:
 //   * mist_es_core in SECURE mode  — M/U privilege, 8-region PMP (ePMP), and
 //     SECDED-ECC-protected GPRs (fault + tamper resistance);
