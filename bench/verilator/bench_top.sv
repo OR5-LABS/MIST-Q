@@ -1,7 +1,7 @@
 // =============================================================================
 // bench_top.sv — Benchmark SoC wrapper for Verilator (MIST-Q RV32IMAC RoT SoC).
 //
-// Functionally identical to netra_soc but:
+// Functionally identical to mist_q_soc but:
 //   • IMEM enlarged to 64 KB (16384 words) /* verilator public_flat_rw */
 //   • DRAM enlarged to 64 KB (16384 words) at 0x8000_0000 /* verilator public_flat_rw */
 //   • Memories annotated /* verilator public_flat_rw */ for C++ hex preloading
@@ -91,7 +91,7 @@ module bench_top
   wire [31:0]  keccak_rdata;
   wire         keccak_busy;
 
-  netra_keccak32 u_keccak32 (
+  mist_q_keccak32 u_keccak32 (
     .clk(clk), .rst(rst),
     .addr(keccak_off),
     .wdata(dmem_wdata),
@@ -105,7 +105,7 @@ module bench_top
   wire [11:0]  ntt_off  = {4'h0, dmem_addr[7:0]};
   wire [31:0]  ntt_rdata;
 
-  netra_ntt32 u_ntt32 (
+  mist_q_ntt32 u_ntt32 (
     .clk(clk), .rst(rst),
     .addr(ntt_off),
     .wdata(dmem_wdata),
@@ -119,7 +119,7 @@ module bench_top
   wire [31:0]  aes_rdata;
   wire         aes_busy;
 
-  netra_aes u_aes (
+  mist_q_aes u_aes (
     .clk(clk), .rst(rst),
     .addr(aes_off),
     .wdata(dmem_wdata),
@@ -134,7 +134,7 @@ module bench_top
   wire [31:0]  sha_rdata;
   wire         sha_busy;
 
-  netra_sha256 u_sha256 (
+  mist_q_sha256 u_sha256 (
     .clk(clk), .rst(rst),
     .addr(sha_off),
     .wdata(dmem_wdata),

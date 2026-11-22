@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# security.sh — run the Kavacha SECURE privilege tests on the Netra SoC:
+# security.sh — run the Kavacha SECURE privilege tests on the MIST-Q SoC:
 #   sw/upriv_test.S  U-mode access to M-level CSRs and MRET must trap
 #   sw/mml_test.S    Smepmp machine mode lockdown (mseccfg.MML) rules
 #   sw/cfi_test.S    control-flow integrity: opt-in via mseccfg.CFIE, and a
@@ -41,7 +41,7 @@ fi
 
 VVP="${VVP:-vvp}"
 mkdir -p sim programs/build
-[ -x sim/tb_netra ] || bash build.sh > /dev/null || { echo "SECURITY: build.sh failed"; exit 1; }
+[ -x sim/tb_mist_q ] || bash build.sh > /dev/null || { echo "SECURITY: build.sh failed"; exit 1; }
 status=0
 for t in upriv mml cfi; do
   rm -f "sim/${t}.log"
@@ -51,7 +51,7 @@ for t in upriv mml cfi; do
      ! "$PYTHON" shared/sw/bin2hex.py "programs/build/${t}.bin" "programs/build/${t}.hex" > /dev/null; then
     echo "SECURITY ${t}: FAIL (build error)"; status=1; continue
   fi
-  "$VVP" sim/tb_netra +IMEM="$(pwd)/programs/build/${t}.hex" | tee "sim/${t}.log"
+  "$VVP" sim/tb_mist_q +IMEM="$(pwd)/programs/build/${t}.hex" | tee "sim/${t}.log"
   if grep -q '^\[TB\] PASS' "sim/${t}.log" &&
      ! grep -qE '^\[TB\] (FAIL|TIMEOUT)' "sim/${t}.log"; then
     echo "SECURITY ${t}: PASS"

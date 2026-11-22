@@ -1,7 +1,7 @@
 // ============================================================================
-// netra_aes.sv — AES-128 (FIPS-197) encryption accelerator, MMIO block.
+// mist_q_aes.sv — AES-128 (FIPS-197) encryption accelerator, MMIO block.
 //
-// A NETRA-owned crypto accelerator: computes one 128-bit AES-128 block
+// A MIST_Q-owned crypto accelerator: computes one 128-bit AES-128 block
 // encryption from a 128-bit key. Multi-cycle, one round per clock. The design
 // is intrinsically DATA-INDEPENDENT-TIMING (DIT): there is no data-dependent
 // branching or early-out — every encryption is a fixed 11-round pipeline over
@@ -31,7 +31,7 @@
 // ============================================================================
 `default_nettype none
 
-module netra_aes (
+module mist_q_aes (
   input  logic        clk,
   input  logic        rst,
   input  logic [11:0] addr,     // offset within the AES window
@@ -249,7 +249,7 @@ module netra_aes (
   always_ff @(posedge clk) begin
     if (!rst && dit_r && busy_r && (round != 4'd0)) begin
       if (round !== (round_q + 4'd1) && round !== round_q) begin
-        $error("netra_aes DIT violation: round jumped %0d -> %0d", round_q, round);
+        $error("mist_q_aes DIT violation: round jumped %0d -> %0d", round_q, round);
       end
     end
   end

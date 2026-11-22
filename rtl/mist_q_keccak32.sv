@@ -1,8 +1,8 @@
 // ============================================================================
-// netra_keccak32.sv — 32-bit MMIO wrapper around the verified Trishul
+// mist_q_keccak32.sv — 32-bit MMIO wrapper around the verified Trishul
 // Keccak-f[1600] permutation core (trishul_keccak.sv, 64-bit / 25 lanes).
 //
-// Netra's data bus is 32 bits, so every 64-bit Keccak lane is exposed as TWO
+// MIST-Q's data bus is 32 bits, so every 64-bit Keccak lane is exposed as TWO
 // 32-bit words: lane[i] low @ base + i*8, high @ base + i*8 + 4. The ctrl and
 // status registers follow the same low/high convention.
 //
@@ -19,7 +19,7 @@
 // ============================================================================
 `default_nettype none
 
-module netra_keccak32 (
+module mist_q_keccak32 (
   input  logic        clk,
   input  logic        rst,
   input  logic [11:0] addr,     // offset within the Keccak window

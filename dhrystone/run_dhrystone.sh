@@ -62,7 +62,7 @@ echo "========================================="
 echo " Running Dhrystone Simulation            "
 echo "========================================="
 
-make -C "$ROOT/bench" run-netra-dhrystone HEX_FILE="$SCRIPT_DIR/build/dhrystone.hex" TIMEOUT_CYCLES=300000000
+make -C "$ROOT/bench" run-mist_q-dhrystone HEX_FILE="$SCRIPT_DIR/build/dhrystone.hex" TIMEOUT_CYCLES=300000000
 
 grep -aqE '^\[BENCH\] dhrystone .* PASS$' "$ROOT/bench/results/mist_q/dhrystone.log" ||
   { echo "Dhrystone: FAIL (see bench/results/mist_q/dhrystone.log)"; exit 1; }

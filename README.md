@@ -67,10 +67,10 @@ Synthesized and implemented targeting the **Xilinx Artix-7 100T** (`xc7a100tcsg3
 | `kavacha_core` | Multi-cycle SECURE core (M/U, Smepmp, CFI, ALU, MulDiv) | 4,362 (1,400 FFs) |
 | `gandiva_regfile_ecc` | GPR File with SECDED (39, 32) Hamming code ECC | 1,596 (0 FFs) |
 | `gandiva_csr` | CSR File (Zicsr, Machine/User, 8-region PMP/Smepmp) | 2,054 (965 FFs) |
-| `trishul_keccak` / `netra_keccak32` | 25-lane 1600-bit Keccak-f[1600] permutation coprocessor | 2,150 (820 FFs) |
-| `trishul_ntt` / `netra_ntt32` | Kyber (ML-KEM) Number Theoretic Transform butterfly engine | 780 (210 FFs) |
-| `netra_aes` | FIPS-197 AES-128 constant-time block cipher | 920 (360 FFs) |
-| `netra_sha256` | FIPS-180-4 SHA-256 constant-time hash compression engine | 733 (330 FFs) |
+| `trishul_keccak` / `mist_q_keccak32` | 25-lane 1600-bit Keccak-f[1600] permutation coprocessor | 2,150 (820 FFs) |
+| `trishul_ntt` / `mist_q_ntt32` | Kyber (ML-KEM) Number Theoretic Transform butterfly engine | 780 (210 FFs) |
+| `mist_q_aes` | FIPS-197 AES-128 constant-time block cipher | 920 (360 FFs) |
+| `mist_q_sha256` | FIPS-180-4 SHA-256 constant-time hash compression engine | 733 (330 FFs) |
 
 ---
 
@@ -182,11 +182,11 @@ MIST-Q/
 ├── benchmark.md                comprehensive CoreMark & Dhrystone report
 ├── tests_report.md             complete verification & regression report
 ├── rtl/
-│   ├── netra_soc.sv            MIST-Q RoT SoC top-level with PQC memory map
-│   ├── netra_keccak32.sv       32-bit wrapper for 1600-bit Keccak permutation
-│   ├── netra_ntt32.sv          32-bit wrapper for Kyber NTT butterfly unit
-│   ├── netra_aes.sv            FIPS-197 AES-128 constant-time block cipher
-│   ├── netra_sha256.sv         FIPS-180-4 SHA-256 constant-time compression engine
+│   ├── mist_q_soc.sv            MIST-Q RoT SoC top-level with PQC memory map
+│   ├── mist_q_keccak32.sv       32-bit wrapper for 1600-bit Keccak permutation
+│   ├── mist_q_ntt32.sv          32-bit wrapper for Kyber NTT butterfly unit
+│   ├── mist_q_aes.sv            FIPS-197 AES-128 constant-time block cipher
+│   ├── mist_q_sha256.sv         FIPS-180-4 SHA-256 constant-time compression engine
 │   ├── trishul_keccak.sv       Keccak-f[1600] 25-lane core logic
 │   └── trishul_ntt.sv          Kyber NTT butterfly math engine (mod 3329)
 ├── shared/
@@ -194,7 +194,7 @@ MIST-Q/
 │   ├── kavacha/rtl/            kavacha_core (SECURE mode multi-cycle engine)
 │   └── sw/                     linker scripts and binary utilities (bin2hex.py)
 ├── tb/
-│   └── tb_netra.sv             top-level self-checking testbench
+│   └── tb_mist_q.sv             top-level self-checking testbench
 ├── coremark/                   CoreMark benchmark scripts and documentation
 ├── dhrystone/                  Dhrystone 2.1 benchmark sources and runner
 ├── bench/                      cycle-accurate Verilator benchmark suite & reporting

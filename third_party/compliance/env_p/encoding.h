@@ -1,12 +1,12 @@
 // encoding.h -- reduced RISC-V encoding constants for the riscv-tests "p"
-// environment on Netra.  The official riscv-tests env submodule
+// environment on MIST-Q.  The official riscv-tests env submodule
 // (riscv-test-env, which carries the full generated encoding.h) is not part of
 // the vendored tree, so this file defines only the constants the vendored
 // rv32/rv64 ui/um/ua/uc/mi/si sources and riscv_test.h use.  Values follow the
 // RISC-V Privileged Architecture specification (same names and values as
 // riscv-test-env/encoding.h).
-#ifndef NETRA_ENCODING_H
-#define NETRA_ENCODING_H
+#ifndef MIST_Q_ENCODING_H
+#define MIST_Q_ENCODING_H
 
 #define MSTATUS_SIE         0x00000002
 #define MSTATUS_MIE         0x00000008

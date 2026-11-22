@@ -1,5 +1,5 @@
 // ============================================================================
-// netra_ntt32.sv — 32-bit MMIO wrapper around the verified Trishul Kyber
+// mist_q_ntt32.sv — 32-bit MMIO wrapper around the verified Trishul Kyber
 // (ML-KEM, FIPS-203) NTT butterfly core (trishul_ntt.sv, q = 3329).
 //
 // One Cooley-Tukey butterfly per access:
@@ -21,7 +21,7 @@
 // ============================================================================
 `default_nettype none
 
-module netra_ntt32 (
+module mist_q_ntt32 (
   input  logic        clk,
   input  logic        rst,
   input  logic [11:0] addr,     // offset within the NTT window

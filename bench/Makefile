@@ -17,7 +17,7 @@ V_BUILD_DIR := $(BUILD_DIR)/verilator
 SIM_DIR     := $(ROOT_DIR)/sim
 RESULTS_DIR := $(BENCH_DIR)/results
 MISTQ_RESULTS := $(RESULTS_DIR)/mist_q
-NETRA_RESULTS := $(MISTQ_RESULTS)
+MIST_Q_RESULTS := $(MISTQ_RESULTS)
 
 COREMARK_SRC := $(BENCH_DIR)/coremark/upstream
 
@@ -77,21 +77,21 @@ VERILATOR_SV := \
     shared/gandiva/rtl/gandiva_pmp.sv \
     shared/kavacha/rtl/kavacha_core.sv \
     rtl/trishul_keccak.sv \
-    rtl/netra_keccak32.sv \
+    rtl/mist_q_keccak32.sv \
     rtl/trishul_ntt.sv \
-    rtl/netra_ntt32.sv \
-    rtl/netra_aes.sv \
-    rtl/netra_sha256.sv \
+    rtl/mist_q_ntt32.sv \
+    rtl/mist_q_aes.sv \
+    rtl/mist_q_sha256.sv \
     bench/verilator/bench_top.sv
 
 VERILATOR_CPP := verilator/main.cpp
 
 SIM_BIN := $(V_BUILD_DIR)/Vbench_top
 
-.PHONY: verilator verilator-mist-q verilator-netra
+.PHONY: verilator verilator-mist-q verilator-mist_q
 verilator: $(SIM_BIN)
 verilator-mist-q: $(SIM_BIN)
-verilator-netra: $(SIM_BIN)
+verilator-mist_q: $(SIM_BIN)
 
 $(SIM_BIN): $(VERILATOR_SV:%=$(ROOT_DIR)/%) $(BENCH_DIR)/$(VERILATOR_CPP) | $(SIM_DIR)
 	@echo "[VERILATOR] Building MIST-Q simulation model..."
@@ -215,16 +215,16 @@ $(DHRYSTONE_ELF): $(DHRYSTONE_SRCS) $(LINK_SCRIPT) | $(BUILD_DIR)
 # ---- Run Targets ------------------------------------------------------------
 TIMEOUT_CYCLES ?= 2000000000
 
-.PHONY: run-coremark run-mist-q-coremark run-netra-coremark
+.PHONY: run-coremark run-mist-q-coremark run-mist_q-coremark
 run-coremark: run-mist-q-coremark
 run-mist-q-coremark: $(SIM_BIN) $(COREMARK_HEX) | $(MISTQ_RESULTS) $(RESULTS_DIR)
 	@echo "[RUN/MIST-Q] CoreMark..."
 	set -o pipefail; $(SIM_BIN) --hex $(COREMARK_HEX) --name coremark \
 	    --max-cycles $(TIMEOUT_CYCLES) \
 	    | tee $(MISTQ_RESULTS)/coremark.log
-run-netra-coremark: run-mist-q-coremark
+run-mist_q-coremark: run-mist-q-coremark
 
-.PHONY: run-dhrystone run-mist-q-dhrystone run-netra-dhrystone
+.PHONY: run-dhrystone run-mist-q-dhrystone run-mist_q-dhrystone
 run-dhrystone: run-mist-q-dhrystone
 run-mist-q-dhrystone: $(SIM_BIN) | $(MISTQ_RESULTS) $(RESULTS_DIR)
 	@set -o pipefail; HEX=$${HEX_FILE:-$(DHRYSTONE_HEX)}; \
@@ -232,11 +232,11 @@ run-mist-q-dhrystone: $(SIM_BIN) | $(MISTQ_RESULTS) $(RESULTS_DIR)
 	$(SIM_BIN) --hex "$$HEX" --name dhrystone \
 	    --max-cycles $(TIMEOUT_CYCLES) \
 	    | tee $(MISTQ_RESULTS)/dhrystone.log
-run-netra-dhrystone: run-mist-q-dhrystone
+run-mist_q-dhrystone: run-mist-q-dhrystone
 
-.PHONY: run-mist-q run-netra run-all
+.PHONY: run-mist-q run-mist_q run-all
 run-mist-q: run-mist-q-coremark run-mist-q-dhrystone
-run-netra: run-mist-q
+run-mist_q: run-mist-q
 run-all: run-mist-q
 
 $(RESULTS_DIR):

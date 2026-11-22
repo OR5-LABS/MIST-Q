@@ -34,7 +34,7 @@ echo "========================================="
 rm -f build/coremark.hex build/coremark.elf
 
 make coremark ITERATIONS=10 RISCV_GCC="$RISCV_GCC"
-make run-netra-coremark TIMEOUT_CYCLES=50000000
+make run-mist_q-coremark TIMEOUT_CYCLES=50000000
 
 echo ""
 echo "========================================="

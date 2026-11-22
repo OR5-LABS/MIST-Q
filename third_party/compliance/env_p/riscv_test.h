@@ -1,17 +1,17 @@
 // riscv_test.h -- riscv-tests "p" (physical memory, no virtual memory)
-// environment, adapted for the Netra SoC.  Structure and semantics follow
+// environment, adapted for the MIST-Q SoC.  Structure and semantics follow
 // riscv-test-env/p/riscv_test.h (BSD license, see ../riscv-tests/LICENSE):
 // the same reset sequence (clear x1-x31, satp=0, open PMP entry 0, no
 // delegation, trap_vector with weak mtvec_handler/stvec_handler hooks) and
 // the same privilege set-up (RVTEST_RV32U tests run in U-mode, RVTEST_RV32M
 // in M-mode, entered through mret).
 //
-// Netra-specific changes:
+// MIST-Q-specific changes:
 //   * RV32: the result store is a 32-bit sw (upstream uses a 64-bit sd).
 //   * The image is split across the SoC's two memories -- .text* in IMEM at
 //     0x0, .data/.bss in DRAM at 0x8000_0000 -- see link.ld.
 //   * Results go to the SoC's memory-mapped tohost register at 0x2000_0000
-//     (which tb/tb_netra.sv watches) instead of a tohost symbol polled by a
+//     (which tb/tb_mist_q.sv watches) instead of a tohost symbol polled by a
 //     host.  PASS writes 1, FAIL writes (TESTNUM<<1)|1, an unexpected trap
 //     writes TESTNUM|1337.
 #ifndef _ENV_PHYSICAL_SINGLE_CORE_H
@@ -19,7 +19,7 @@
 
 #include "encoding.h"
 
-#define NETRA_TOHOST 0x20000000
+#define MIST_Q_TOHOST 0x20000000
 
 //-----------------------------------------------------------------------
 // Begin Macro
@@ -148,8 +148,8 @@ handle_exception:                                                       \
         /* some unhandlable exception occurred */                       \
   1:    ori TESTNUM, TESTNUM, 1337;                                     \
   write_tohost:                                                         \
-        /* Netra: 32-bit store to the SoC tohost register */            \
-        li t5, NETRA_TOHOST;                                            \
+        /* MIST-Q: 32-bit store to the SoC tohost register */            \
+        li t5, MIST_Q_TOHOST;                                            \
         sw TESTNUM, 0(t5);                                              \
         j write_tohost;                                                 \
 reset_vector:                                                           \

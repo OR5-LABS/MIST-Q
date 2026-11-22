@@ -1,7 +1,7 @@
 // ============================================================================
-// netra_sha256.sv — SHA-256 (FIPS-180-4) compression accelerator, MMIO block.
+// mist_q_sha256.sv — SHA-256 (FIPS-180-4) compression accelerator, MMIO block.
 //
-// A NETRA-owned crypto accelerator: compresses ONE 512-bit message block from
+// A MIST_Q-owned crypto accelerator: compresses ONE 512-bit message block from
 // the standard SHA-256 initialization vector and returns the 8-word (256-bit)
 // digest. Multi-cycle, one message-schedule/round per clock. Like AES this is
 // intrinsically DATA-INDEPENDENT-TIMING: the compression is exactly 64 rounds
@@ -21,7 +21,7 @@
 // ============================================================================
 `default_nettype none
 
-module netra_sha256 (
+module mist_q_sha256 (
   input  logic        clk,
   input  logic        rst,
   input  logic [11:0] addr,     // offset within the SHA window
@@ -157,7 +157,7 @@ module netra_sha256 (
   always_ff @(posedge clk) begin
     if (!rst && dit_r && busy_r && (round != 7'd0)) begin
       if (round !== (round_q + 7'd1)) begin
-        $error("netra_sha256 DIT violation: round jumped %0d -> %0d", round_q, round);
+        $error("mist_q_sha256 DIT violation: round jumped %0d -> %0d", round_q, round);
       end
     end
   end

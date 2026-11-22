@@ -94,28 +94,28 @@ fi
 build_smoke() {
   # compile the smoke (.text.init at IMEM 0 via the shared link.ld)
   "$GCC" -march=rv32imac_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
-    -T shared/sw/link.ld programs/netra_smoke.S -o programs/build/netra_smoke.elf
-  "$OBJCOPY" -O binary -j .text programs/build/netra_smoke.elf programs/build/netra_smoke.bin
-  "$PYTHON" shared/sw/bin2hex.py programs/build/netra_smoke.bin programs/build/netra_smoke.hex
+    -T shared/sw/link.ld programs/mist_q_smoke.S -o programs/build/mist_q_smoke.elf
+  "$OBJCOPY" -O binary -j .text programs/build/mist_q_smoke.elf programs/build/mist_q_smoke.bin
+  "$PYTHON" shared/sw/bin2hex.py programs/build/mist_q_smoke.bin programs/build/mist_q_smoke.hex
 
   echo "Building MIST-Q SoC (Kavacha SECURE + PQC block)..."
-  "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_netra \
+  "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_mist_q \
     "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" "$G/gandiva_regfile_ecc.sv" \
     "$G/gandiva_muldiv.sv" "$G/gandiva_csr.sv" "$G/gandiva_rvc.sv" \
     "$G/gandiva_immgen.sv" "$G/gandiva_branch.sv" "$G/gandiva_decode.sv" "$G/gandiva_pmp.sv" \
     shared/kavacha/rtl/kavacha_core.sv \
-    rtl/trishul_keccak.sv rtl/netra_keccak32.sv \
-    rtl/trishul_ntt.sv rtl/netra_ntt32.sv \
-    rtl/netra_aes.sv rtl/netra_sha256.sv \
-    rtl/netra_soc.sv tb/tb_netra.sv > sim/iverilog.log 2>&1 \
+    rtl/trishul_keccak.sv rtl/mist_q_keccak32.sv \
+    rtl/trishul_ntt.sv rtl/mist_q_ntt32.sv \
+    rtl/mist_q_aes.sv rtl/mist_q_sha256.sv \
+    rtl/mist_q_soc.sv tb/tb_mist_q.sv > sim/iverilog.log 2>&1 \
     || { echo "iverilog failed:"; cat sim/iverilog.log; exit 1; }
   grep -viE "sorry|warning" sim/iverilog.log || true
 
   echo "Running MIST-Q RoT smoke..."
-  "$VVP" sim/tb_netra +IMEM="$(pwd)/programs/build/netra_smoke.hex" | tee sim/netra_smoke.log
+  "$VVP" sim/tb_mist_q +IMEM="$(pwd)/programs/build/mist_q_smoke.hex" | tee sim/mist_q_smoke.log
   # $finish exits 0 even on a failing verdict, so grade the log.
-  if grep -q '^\[TB\] PASS' sim/netra_smoke.log &&
-     ! grep -qE '^\[TB\] (FAIL|TIMEOUT)' sim/netra_smoke.log; then
+  if grep -q '^\[TB\] PASS' sim/mist_q_smoke.log &&
+     ! grep -qE '^\[TB\] (FAIL|TIMEOUT)' sim/mist_q_smoke.log; then
     exit 0
   fi
   echo "SMOKE: FAIL (no [TB] PASS verdict)"; exit 1
