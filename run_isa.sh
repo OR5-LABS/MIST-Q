@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run_isa.sh -- build & run the OFFICIAL riscv-tests suites for the ISA Netra
+# run_isa.sh -- build & run the OFFICIAL riscv-tests suites for the ISA MIST-Q
 # claims (RV32IMAC + Zicsr, on the vendored AstraV-era Kavacha core in SECURE
 # mode): rv32ui rv32um rv32uc rv32ua rv32mi, plus "rv32ui-c": the rv32ui
 # sources assembled for RV32IMAC so the assembler emits compressed encodings
@@ -7,10 +7,10 @@
 #
 # The test sources in third_party/compliance/riscv-tests are unmodified. Only
 # the environment is adapted (third_party/compliance/env_p): the riscv-tests
-# "p" environment retargeted to the Netra SoC -- .text* linked into IMEM at
+# "p" environment retargeted to the MIST-Q SoC -- .text* linked into IMEM at
 # 0x0, .data/.bss into DRAM at 0x8000_0000, and the verdict written as a
 # 32-bit store to the memory-mapped tohost register at 0x2000_0000. The tests
-# run on the unmodified tb/tb_netra.sv + rtl/netra_soc.sv.
+# run on the unmodified tb/tb_mist_q.sv + rtl/mist_q_soc.sv.
 #
 # PASS = the testbench prints "[TB] PASS" (tohost == 1) with no FAIL/TIMEOUT.
 # Tests that cannot run on this SoC are listed in SKIP below with the reason
@@ -61,12 +61,12 @@ mkdir -p $OUT sim
 
 # suite/test -> the reason it cannot run on this SoC (reported as SKIP).
 declare -A SKIP=(
-  [rv32ui/fence_i]="self-modifying code: the test stores instructions into its .data section and jumps to them. Netra fetches only from IMEM -- the data port cannot write IMEM, and a fetch at a DRAM address is served by the IMEM window -- so the modified instructions are never fetched (verified: the jump lands in unrelated IMEM words and traps)"
+  [rv32ui/fence_i]="self-modifying code: the test stores instructions into its .data section and jumps to them. MIST-Q fetches only from IMEM -- the data port cannot write IMEM, and a fetch at a DRAM address is served by the IMEM window -- so the modified instructions are never fetched (verified: the jump lands in unrelated IMEM words and traps)"
   [rv32ui-c/fence_i]="same as rv32ui/fence_i (same source, assembled for RV32IMAC)"
-  [rv32uc/rvc]="its test 6 stores to the word 'data' that the test embeds in its own instruction stream (.text.init) and reads it back. IMEM is not writable through the Netra data port, so the readback returns the unmodified word. The rv32ui-c suite above covers the compressed encodings on writable data"
+  [rv32uc/rvc]="its test 6 stores to the word 'data' that the test embeds in its own instruction stream (.text.init) and reads it back. IMEM is not writable through the MIST-Q data port, so the readback returns the unmodified word. The rv32ui-c suite above covers the compressed encodings on writable data"
 )
 
-echo "== Compiling tb_netra (build.sh) =="
+echo "== Compiling tb_mist_q (build.sh) =="
 bash build.sh > $OUT/build.log 2>&1 || { echo "build.sh failed (see $OUT/build.log)"; exit 1; }
 
 # build one test: $1 = source .S, $2 = output stem. Returns non-zero on error.
@@ -102,7 +102,7 @@ for d in $SUITES; do
       printf "  %-20s FAIL [build error, see %s]\n" "$d/$t" "$OUT/$d-$t.cc.log"
       fail=$((fail+1)); failed="$failed $d/$t"; continue
     fi
-    res=$($VVP sim/tb_netra +IMEM=$OUT/$d-$t.imem.hex +DMEM=$OUT/$d-$t.dram.hex \
+    res=$($VVP sim/tb_mist_q +IMEM=$OUT/$d-$t.imem.hex +DMEM=$OUT/$d-$t.dram.hex \
               +TIMEOUT=$TIMEOUT_CYCLES 2>&1)
     echo "$res" > $OUT/$d-$t.sim.log
     if echo "$res" | grep -q '^\[TB\] PASS' && ! echo "$res" | grep -qE '^\[TB\] (FAIL|TIMEOUT)'; then
@@ -128,7 +128,7 @@ sed 's/TEST_RR_OP( 2,  add, 0x00000000, 0x00000000, 0x00000000 )/TEST_RR_OP( 2, 
   echo '#include "neg_add_body.S"'; } > $OUT/neg_add.S
 if ! cmp -s $OUT/neg_add_body.S $CMP/riscv-tests/isa/rv64ui/add.S &&
    build_one $OUT/neg_add.S $OUT/neg_add rv32ima_zicsr_zifencei; then
-  $VVP sim/tb_netra +IMEM=$OUT/neg_add.imem.hex +DMEM=$OUT/neg_add.dram.hex \
+  $VVP sim/tb_mist_q +IMEM=$OUT/neg_add.imem.hex +DMEM=$OUT/neg_add.dram.hex \
        +TIMEOUT=$TIMEOUT_CYCLES > $OUT/neg_add.sim.log 2>&1
   grep -q 'tohost = 0x00000005' $OUT/neg_add.sim.log && neg_ok=1
 fi

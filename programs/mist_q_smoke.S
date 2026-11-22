@@ -1,4 +1,4 @@
-# netra_smoke.S — exercises the Netra PQC root-of-trust security block.
+# mist_q_smoke.S — exercises the MIST-Q PQC root-of-trust security block.
 #   1. capability ID reads 0x50510001 (advertises the PQC RoT)
 #   2. the TRNG returns two different words (hardware entropy advances)
 #   3. the SHA-3-style sponge digest changes after absorbing a word

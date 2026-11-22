@@ -1,7 +1,7 @@
 // ============================================================================
-// netra_soc.sv — "Netra" (Shiva's eye): a post-quantum Root-of-Trust core.
+// mist_q_soc.sv — "MIST-Q" (Shiva's eye): a post-quantum Root-of-Trust core.
 //
-// Netra is the AstraV family's SECURITY / PQC class — the OpenTitan- and
+// MIST-Q is the AstraV family's SECURITY / PQC class — the OpenTitan- and
 // PQShield-analogue. It composes VERIFIED family pieces into one secure enclave:
 //   * kavacha_core in SECURE mode  — M/U privilege, 8-region PMP (ePMP), and
 //     SECDED-ECC-protected GPRs (fault + tamper resistance);
@@ -16,7 +16,7 @@
 // ============================================================================
 `include "gandiva_pkg.sv"
 
-module netra_soc
+module mist_q_soc
   import gandiva_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS = 8192,
@@ -89,7 +89,7 @@ module netra_soc
   wire [31:0]  keccak_rdata;
   wire         keccak_busy;
 
-  netra_keccak32 u_keccak32 (
+  mist_q_keccak32 u_keccak32 (
     .clk(clk), .rst(rst),
     .addr(keccak_off),
     .wdata(dmem_wdata),
@@ -106,7 +106,7 @@ module netra_soc
   wire [11:0]  ntt_off  = {4'h0, dmem_addr[7:0]};
   wire [31:0]  ntt_rdata;
 
-  netra_ntt32 u_ntt32 (
+  mist_q_ntt32 u_ntt32 (
     .clk(clk), .rst(rst),
     .addr(ntt_off),
     .wdata(dmem_wdata),
@@ -114,15 +114,15 @@ module netra_soc
     .rdata(ntt_rdata)
   );
 
-  // ---- AES-128 (FIPS-197) block-cipher sub-block (new netra-owned module).
+  // ---- AES-128 (FIPS-197) block-cipher sub-block (new mist_q-owned module).
   //   PQC_BASE + 0x300 window; selected when offset[11:8] == 3.
-  //   Multi-cycle (fixed 12 cycles), DIT constant-time. See netra_aes.sv.
+  //   Multi-cycle (fixed 12 cycles), DIT constant-time. See mist_q_aes.sv.
   wire         in_aes  = in_pqc && (dmem_addr[11:8] == 4'h3);
   wire [11:0]  aes_off = {4'h0, dmem_addr[7:0]};
   wire [31:0]  aes_rdata;
   wire         aes_busy;
 
-  netra_aes u_aes (
+  mist_q_aes u_aes (
     .clk(clk), .rst(rst),
     .addr(aes_off),
     .wdata(dmem_wdata),
@@ -131,15 +131,15 @@ module netra_soc
     .busy(aes_busy)
   );
 
-  // ---- SHA-256 (FIPS-180-4) compression sub-block (new netra-owned module).
+  // ---- SHA-256 (FIPS-180-4) compression sub-block (new mist_q-owned module).
   //   PQC_BASE + 0x400 window; selected when offset[11:8] == 4.
-  //   Multi-cycle (fixed 65 cycles), DIT constant-time. See netra_sha256.sv.
+  //   Multi-cycle (fixed 65 cycles), DIT constant-time. See mist_q_sha256.sv.
   wire         in_sha  = in_pqc && (dmem_addr[11:8] == 4'h4);
   wire [11:0]  sha_off = {4'h0, dmem_addr[7:0]};
   wire [31:0]  sha_rdata;
   wire         sha_busy;
 
-  netra_sha256 u_sha256 (
+  mist_q_sha256 u_sha256 (
     .clk(clk), .rst(rst),
     .addr(sha_off),
     .wdata(dmem_wdata),

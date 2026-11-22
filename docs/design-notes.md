@@ -1,8 +1,8 @@
-# Netra
+# MIST-Q
 
 **Post-quantum root-of-trust SoC**. Part of the OR5 Labs AstraV core family.
 
-[![CI](https://github.com/OR5-LABS/netra/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/netra/actions/workflows/ci.yml)
+[![CI](https://github.com/OR5-LABS/mist_q/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/mist_q/actions/workflows/ci.yml)
 
 > **Status: research prototype.** It builds and passes its own self-checking simulations (see [Test status](#test-status)). It has not been through architectural compliance testing, formal verification or silicon, and is not yet production-ready.
 

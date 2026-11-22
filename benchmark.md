@@ -127,8 +127,8 @@ All benchmark targets are fully automated:
 make -C bench all
 
 # Run individual benchmarks:
-make -C bench run-netra-coremark
-make -C bench run-netra-dhrystone
+make -C bench run-mist_q-coremark
+make -C bench run-mist_q-dhrystone
 
 # Or use root shortcuts:
 make coremark

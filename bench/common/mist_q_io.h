@@ -58,4 +58,4 @@ static inline void report_cycles(uint64_t cycles)
     write_tohost(0x80000000u | lo);
 }
 
-#endif /* NETRA_IO_H */
+#endif /* MIST_Q_IO_H */

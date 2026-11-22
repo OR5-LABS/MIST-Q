@@ -1,6 +1,6 @@
-/* Netra adaptation of riscv-tests env/p/link.ld.
+/* MIST-Q adaptation of riscv-tests env/p/link.ld.
 
-   The Netra SoC is Harvard-split (see shared/sw/link.ld and rtl/netra_soc.sv):
+   The MIST-Q SoC is Harvard-split (see shared/sw/link.ld and rtl/mist_q_soc.sv):
    instructions are fetched from IMEM at 0x0000_0000 (32 KB) and data lives in
    DRAM at 0x8000_0000 (32 KB), which is the only region the data port can
    write. So the test image is linked in two pieces: .text.init/.text/.rodata

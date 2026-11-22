@@ -2,7 +2,7 @@
 
 `riscv-tests/` holds an unmodified subset of the official
 [riscv-tests](https://github.com/riscv-software-src/riscv-tests) ISA sources —
-only the suites Netra's ISA claim covers:
+only the suites MIST-Q's ISA claim covers:
 
 | directory | contents |
 |---|---|
@@ -18,17 +18,17 @@ only the suites Netra's ISA claim covers:
 Nothing in `riscv-tests/` is edited: the test bodies run exactly as published.
 
 `env_p/` is the **only** adapted part — it is the riscv-tests `p` (physical
-memory, no virtual memory) environment retargeted to the Netra SoC:
+memory, no virtual memory) environment retargeted to the MIST-Q SoC:
 
 * `riscv_test.h` — same reset sequence, trap vector and pass/fail protocol as
   `riscv-test-env/p/riscv_test.h`, but the verdict is a 32-bit `sw` to the SoC's
-  memory-mapped `tohost` register at `0x2000_0000` (watched by `tb/tb_netra.sv`)
+  memory-mapped `tohost` register at `0x2000_0000` (watched by `tb/tb_mist_q.sv`)
   instead of a `tohost` symbol polled by a host.
-* `link.ld` — Netra is Harvard-split, so `.text*` links into IMEM at `0x0` and
+* `link.ld` — MIST-Q is Harvard-split, so `.text*` links into IMEM at `0x0` and
   `.tohost`/`.data`/`.bss` into DRAM at `0x8000_0000` (upstream puts everything
   at `0x8000_0000`).
 * `encoding.h` — the subset of `riscv-test-env/encoding.h` these sources use
   (the upstream `env` submodule is not vendored).
 
-`../../run_isa.sh` builds and runs all of it on the unmodified `tb_netra` +
-`netra_soc`.
+`../../run_isa.sh` builds and runs all of it on the unmodified `tb_mist_q` +
+`mist_q_soc`.

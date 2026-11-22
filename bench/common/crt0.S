@@ -1,5 +1,5 @@
 /* ============================================================================
- * crt0.S — Bare-metal startup for Netra benchmark targets (RV32IMAC).
+ * crt0.S — Bare-metal startup for MIST-Q benchmark targets (RV32IMAC).
  *
  * Memory layout (bench.ld):
  *   IMEM  0x00000000  code + rodata + .data LMA (load image)

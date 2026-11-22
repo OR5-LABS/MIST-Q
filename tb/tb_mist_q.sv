@@ -1,5 +1,5 @@
-// tb_netra.sv — smoke testbench for the Netra PQC root-of-trust SoC.
-//   vvp sim/tb_netra +IMEM=programs/build/netra_smoke.hex
+// tb_mist_q.sv — smoke testbench for the MIST-Q PQC root-of-trust SoC.
+//   vvp sim/tb_mist_q +IMEM=programs/build/mist_q_smoke.hex
 //                   [+DMEM=<hex>] [+TIMEOUT=<cycles>]
 // tohost == 1 -> PASS, else FAIL.
 // +DMEM loads an initial image into DRAM (0x8000_0000); used by run_isa.sh to
@@ -8,13 +8,13 @@
 // +TIMEOUT overrides the 20000-cycle watchdog (riscv-tests need more cycles on
 // this multi-cycle core).
 `timescale 1ns/1ps
-module tb_netra;
+module tb_mist_q;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
   logic rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  netra_soc dut(
+  mist_q_soc dut(
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
     .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval)
