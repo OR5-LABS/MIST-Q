@@ -1,7 +1,7 @@
 // ============================================================================
 // mist_es_core.sv — RV32IM, MULTI-CYCLE (non-pipelined) area-optimized core.
 //
-// MIST-ES ("armour") is the AstraV family's tiny/area class — the archetype of
+// MIST-ES ("armour") is the OR5 family's tiny/area class — the archetype of
 // PicoRV32 / SERV / ARM Cortex-M0: one instruction at a time through a small
 // FSM, no pipeline, no forwarding, no hazard logic. It trades throughput for
 // minimal area and trivially-provable correctness, and reuses the family's
@@ -11,7 +11,7 @@
 //                      (load)   -> LOAD -> FETCH
 //                      (muldiv) -> MD   -> FETCH }
 //
-// Verified against the same golden RV32IM ISA model as Gandiva.
+// Verified against the same golden RV32IM ISA model as Three-SIPP-ESR.
 // ============================================================================
 `include "gandiva_pkg.sv"
 

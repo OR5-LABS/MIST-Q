@@ -9,7 +9,7 @@ SHELL := /bin/bash
 BENCH_DIR   := .
 ROOT_DIR    := ..
 RTL_DIR     := $(ROOT_DIR)/rtl
-SHARED_RTL  := $(ROOT_DIR)/shared/gandiva/rtl
+SHARED_RTL  := $(ROOT_DIR)/shared/three_sipp_esr/rtl
 KAVACHA_RTL := $(ROOT_DIR)/shared/mist_es/rtl
 
 BUILD_DIR   := $(BENCH_DIR)/build
@@ -64,17 +64,17 @@ LDFLAGS     := -T $(LINK_SCRIPT) -Wl,--gc-sections -Wl,-Map=
 
 # ---- Verilator Sources ------------------------------------------------------
 VERILATOR_SV := \
-    shared/gandiva/rtl/gandiva_pkg.sv \
-    shared/gandiva/rtl/gandiva_alu.sv \
-    shared/gandiva/rtl/gandiva_regfile.sv \
-    shared/gandiva/rtl/gandiva_regfile_ecc.sv \
-    shared/gandiva/rtl/gandiva_muldiv.sv \
-    shared/gandiva/rtl/gandiva_csr.sv \
-    shared/gandiva/rtl/gandiva_rvc.sv \
-    shared/gandiva/rtl/gandiva_immgen.sv \
-    shared/gandiva/rtl/gandiva_branch.sv \
-    shared/gandiva/rtl/gandiva_decode.sv \
-    shared/gandiva/rtl/gandiva_pmp.sv \
+    shared/three_sipp_esr/rtl/gandiva_pkg.sv \
+    shared/three_sipp_esr/rtl/gandiva_alu.sv \
+    shared/three_sipp_esr/rtl/gandiva_regfile.sv \
+    shared/three_sipp_esr/rtl/gandiva_regfile_ecc.sv \
+    shared/three_sipp_esr/rtl/gandiva_muldiv.sv \
+    shared/three_sipp_esr/rtl/gandiva_csr.sv \
+    shared/three_sipp_esr/rtl/gandiva_rvc.sv \
+    shared/three_sipp_esr/rtl/gandiva_immgen.sv \
+    shared/three_sipp_esr/rtl/gandiva_branch.sv \
+    shared/three_sipp_esr/rtl/gandiva_decode.sv \
+    shared/three_sipp_esr/rtl/gandiva_pmp.sv \
     shared/mist_es/rtl/mist_es_core.sv \
     rtl/five_sipp_af_keccak.sv \
     rtl/mist_q_keccak32.sv \
@@ -99,7 +99,7 @@ $(SIM_BIN): $(VERILATOR_SV:%=$(ROOT_DIR)/%) $(BENCH_DIR)/$(VERILATOR_CPP) | $(SI
 	$(VERILATOR) --Mdir "$(V_BUILD_DIR)" -o Vbench_top \
 	    --cc --exe --build -O2 -fno-life --public-flat-rw -CFLAGS "-O2 -std=c++17" \
 	    --top-module bench_top \
-	    -I$(ROOT_DIR)/shared/gandiva/rtl \
+	    -I$(ROOT_DIR)/shared/three_sipp_esr/rtl \
 	    -I$(ROOT_DIR)/shared/mist_es/rtl \
 	    -I$(ROOT_DIR)/rtl \
 	    -Wno-lint -Wno-UNOPTFLAT -Wno-fatal \

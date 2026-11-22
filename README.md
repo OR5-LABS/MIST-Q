@@ -190,7 +190,7 @@ MIST-Q/
 │   ├── five_sipp_af_keccak.sv       Keccak-f[1600] 25-lane core logic
 │   └── five_sipp_af_ntt.sv          Kyber NTT butterfly math engine (mod 3329)
 ├── shared/
-│   ├── gandiva/rtl/            shared verified leaf cells (ALU, RegFile, MulDiv, CSR, etc.)
+│   ├── three_sipp_esr/rtl/            shared verified leaf cells (ALU, RegFile, MulDiv, CSR, etc.)
 │   ├── mist_es/rtl/            mist_es_core (SECURE mode multi-cycle engine)
 │   └── sw/                     linker scripts and binary utilities (bin2hex.py)
 ├── tb/

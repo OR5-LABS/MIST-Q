@@ -1,6 +1,6 @@
 # MIST-Q
 
-**Post-quantum root-of-trust SoC**. Part of the OR5 Labs AstraV core family.
+**Post-quantum root-of-trust SoC**. Part of the OR5 Labs OR5 core family.
 
 [![CI](https://github.com/OR5-LABS/mist_q/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/mist_q/actions/workflows/ci.yml)
 
@@ -50,11 +50,11 @@ Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) o
 
 ## Vendored dependencies
 
-- MIST-ES RTL (AstraV-era snapshot) is vendored in `shared/mist_es/rtl/`.
-- Stateless datapath leaf cells from the AstraV-era Gandiva (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/gandiva/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/gandiva](https://github.com/OR5-LABS/gandiva).
-- Common test programs, linker script and `bin2hex.py` from the AstraV tree are vendored in `shared/sw/`.
+- MIST-ES RTL (OR5-era snapshot) is vendored in `shared/mist_es/rtl/`.
+- Stateless datapath leaf cells from the OR5-era Three-SIPP-ESR (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/three_sipp_esr/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/three_sipp_esr](https://github.com/OR5-LABS/three_sipp_esr).
+- Common test programs, linker script and `bin2hex.py` from the OR5 tree are vendored in `shared/sw/`.
 
-## The AstraV family
+## The OR5 family
 
 See [or5.org](https://or5.org) and the other OR5-LABS repositories. Each core has a distinct role; pick the one whose purpose matches your workload.
 
