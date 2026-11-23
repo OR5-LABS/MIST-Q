@@ -57,6 +57,10 @@ try:
         print(f"Total Ticks:       {ticks:,}")
         print(f"Cycles/Iteration:  {cycles_per_iter:,.1f}")
         print(f"CoreMark/MHz:      {coremark_mhz:.4f}")
+        if "Correct operation validated" in text:
+            print("Validation:        PASS (CRC valid)")
+        else:
+            print("Validation:        FAIL")
     else:
         print("Could not parse CoreMark results from log.")
 except Exception as e:
