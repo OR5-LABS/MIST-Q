@@ -15,7 +15,7 @@
 
 A compact, fully verified **RV32IMAC** post-quantum **Root-of-Trust (RoT)** processor core in synthesizable SystemVerilog. Built around a deterministic multi-cycle state machine with zero pipeline or hazard overhead, MIST-Q combines the fault-resistant **MIST-ES SECURE** core with an on-chip post-quantum cryptography accelerator subsystem, hardware TRNG entropy source, SECDED ECC-protected register file, Smepmp memory protection, and hardware Control-Flow Integrity (CFI).
 
-![diagram](diagram.svg)
+<!-- Architectural diagram on hold per project roadmap -->
 
 ---
 
@@ -33,7 +33,8 @@ A compact, fully verified **RV32IMAC** post-quantum **Root-of-Trust (RoT)** proc
 | **Entropy Source** | Hardware True Random Number Generator (TRNG Galois LFSR) |
 | **Bus Interfaces** | Harvard memory architecture (64 KB IMEM, 64 KB DRAM, MMIO) |
 | **Arch Compliance** | Official Berkeley `riscv-tests` suite (116/116 PASS) |
-| **Target FPGA** | Artix-7 100T (Digilent Arty A7) |
+| **Simulation Engine** | Cycle-accurate Verilator 5.x harness + Icarus Verilog |
+| **Target FPGA** | AMD Xilinx Artix-7 100T (Digilent Arty A7) |
 
 ---
 
@@ -53,12 +54,12 @@ A compact, fully verified **RV32IMAC** post-quantum **Root-of-Trust (RoT)** proc
 
 ## Resource Utilization
 
-Synthesized and implemented targeting the **Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
+Synthesized and implemented targeting the **AMD Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
 
 | Configuration | Slice LUTs | Registers (FF) | DSP48E1 | BRAM | Target Platform |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| MIST-Q Core (`mist_es_core` SECURE) | 4,362 | 1,400 | 4 | 0 | — |
-| MIST-Q RoT SoC (Core + PQC Subsystem) | 8,945 | 3,120 | 4 | 32 | Digilent Arty A7 |
+| **MIST-Q Core (`mist_es_core` SECURE)** | 4,362 | 1,400 | 4 | 0 | — |
+| **MIST-Q RoT SoC (Core + PQC Subsystem)** | 8,945 | 3,120 | 4 | 32 | Digilent Arty A7 |
 
 ### Core & Subsystem Hierarchical Breakdown
 
@@ -83,21 +84,86 @@ Measured in cycle-accurate Verilator simulation compiled with `riscv64-unknown-e
 | **CoreMark 1.0** | 10 iterations | **PASS** | **1.2841 CoreMark/MHz** (778,727.7 cycles/iter, CRCs Validated) |
 | **Dhrystone 2.1** | 1,000 runs | **PASS** | **0.467 DMIPS/MHz** (822 Dhrystones/sec/MHz, CPI = 2.471) |
 
+```bash
+# Run CoreMark simulation via Verilator
+make coremark
+
+# Run Dhrystone simulation via Verilator
+make dhrystone
+
+# Run full benchmark battery and generate report
+make bench
+```
+
 Full methodology, environment parameters, and run reproduction steps: **[benchmark.md](benchmark.md)**.
 
 ---
 
-## Verification & Validation Suite
+## Requirements
 
-| Test Battery | Command | Scope | Result |
-| :--- | :--- | :--- | :---: |
-| **PQC RoT Smoke Test** | `make sim` (`./build.sh sim`) | PQC accelerator operations, TRNG, and sponge mixing | **PASS** (Cycle 1479, `tohost=1`) |
-| **Security & Privilege Suite** | `make security` (`./security.sh`) | U-mode isolation, Smepmp MML, and hardware CFI | **PASS** (6/6 tests passing) |
-| **Official ISA Compliance** | `make isa` (`./run_isa.sh`) | Official Berkeley `riscv-tests` (`ui`, `um`, `ua`, `uc`, `mi`) | **PASS** (116/116 tests passing) |
-| **Verilator Benchmarks** | `make bench` (`make -C bench all`) | Cycle-accurate CoreMark & Dhrystone verification | **PASS** (CRCs Validated) |
-| **Automated Regression Suite**| `make test` (`./run_tests.sh`) | Full battery verification against `tests/expected.txt` | **PASS** (123/123 tests passing) |
+| Tool | Version | Purpose |
+| :--- | :--- | :--- |
+| **Verilator** | 5.018 or later | Cycle-accurate RTL simulation for benchmarks & verification |
+| **Icarus Verilog** | 12.0 or later | Core simulation (`iverilog` / `vvp`) |
+| **Python** | 3.10 or later | Test-program builders, co-simulation, report generation |
+| **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling firmware, test suites, and benchmarks |
+| **Vivado** | 2023.2 *(optional)* | FPGA synthesis and implementation for Arty A7 |
 
-Full test logs, per-test vectors, and architectural details: **[tests_report.md](tests_report.md)**.
+Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
+
+---
+
+## Build & Test
+
+A top-level **Makefile** covers standard workflows. For fine-grained simulation control, every action is also accessible via `build.sh`.
+
+### Makefile targets
+
+```bash
+make              # compile RTL & run PQC RoT smoke test
+make sim          # run self-checking smoke simulation
+make security     # run privilege & security verification battery (U-mode, Smepmp, CFI)
+make upriv        # run U-mode privilege boundary isolation test
+make mml          # run Smepmp Machine-Mode Lockdown isolation test
+make cfi          # run Control-Flow Integrity (shadow stack + landing pad) test
+make dhrystone    # run Dhrystone 2.1 benchmark (cycle-accurate Verilator)
+make coremark     # run CoreMark 1.0 benchmark (cycle-accurate Verilator)
+make bench        # run full Verilator benchmark suite & report
+make isa          # run official riscv-tests ISA suites (RV32IMAC)
+make test         # run full regression check against tests/expected.txt
+make clean        # clean simulation & benchmark artifacts
+make help         # list all targets
+```
+
+### All `build.sh` actions
+
+```bash
+./build.sh sim            # run PQC RoT smoke test
+./build.sh security       # run security verification battery
+./build.sh dhrystone      # run Dhrystone 2.1 benchmark
+./build.sh coremark       # run CoreMark 1.0 benchmark
+./build.sh bench          # run full Verilator benchmark suite
+./build.sh clean          # remove build and simulation artifacts
+./security.sh upriv       # run U-mode privilege boundary test
+./security.sh mml         # run Smepmp Machine-Mode Lockdown test
+./security.sh cfi         # run Control-Flow Integrity test
+./run_isa.sh              # run official Berkeley riscv-tests ISA suite
+./run_tests.sh            # automated test battery gate against tests/expected.txt
+```
+
+### What each test covers
+
+| Test | Target | What it covers |
+| :--- | :--- | :--- |
+| `PQC RoT Smoke` | `make sim` | PQC accelerator operations, TRNG, and sponge mixing (`tohost=1`) |
+| `Security Battery` | `make security` | U-mode isolation, Smepmp MML/MMWP rules, and hardware CFI |
+| `U-Mode Privilege` | `make upriv` | Machine CSR & MRET execution from U-mode raise illegal instruction traps |
+| `Smepmp Lockdown` | `make mml` | Smepmp Machine Mode Lockdown (`mseccfg.MML`) full rule set enforcement |
+| `CFI Shadow Stack` | `make cfi` | Call/return address corruption detection and forward-edge landing pad checking |
+| `ISA Compliance` | `make isa` | Berkeley `riscv-tests` (`ui`, `um`, `ua`, `uc`, `mi`) across 116 test suites |
+| `Regression Gate` | `make test` | Automated regression battery checked against `tests/expected.txt` (123 tests) |
+
+Full pass/fail results, logs, and per-test details: **[tests_report.md](tests_report.md)**.
 
 ---
 
@@ -105,18 +171,20 @@ Full test logs, per-test vectors, and architectural details: **[tests_report.md]
 
 MIST-Q is verified against the official **Berkeley RISC-V ISA test suites** (`riscv-tests`) covering standard extensions:
 
+### Official Berkeley ISA Tests (`riscv-tests`)
+
 ```bash
 ./run_isa.sh                         # run rv32ui, rv32um, rv32ua, rv32uc, rv32mi
 ```
 
-| Suite | Tests | Description | Status |
-| :--- | :---: | :--- | :---: |
-| `rv32ui` | 42 | Base User-Level Integer Instruction Set | **PASS** |
-| `rv32um` | 8 | Standard Extension for Integer Multiplication & Division | **PASS** |
-| `rv32ua` | 10 | Standard Extension for Atomic Memory Operations (LR/SC, AMOs) | **PASS** |
-| `rv32uc` | 1 | Standard Extension for Compressed Instructions | **PASS** |
-| `rv32mi` | 55 | Machine-Mode Privilege, Trap Handling & CSRs | **PASS** |
-| **Total** | **116** | Full architectural conformance | **PASS** |
+| Suite | Tests Passing / Total | Description |
+| :--- | :---: | :--- |
+| `rv32ui` | 42 / 42 | Base User-Level Integer Instruction Set |
+| `rv32um` | 8 / 8 | Standard Extension for Integer Multiplication & Division |
+| `rv32ua` | 10 / 10 | Standard Extension for Atomic Memory Operations (LR/SC, AMOs) |
+| `rv32uc` | 1 / 1 | Standard Extension for Compressed Instructions |
+| `rv32mi` | 55 / 55 | Machine-Mode Privilege, Trap Handling & CSRs |
+| **Total** | **116 / 116 (100% Passing)** | Full architectural conformance |
 
 ---
 
@@ -140,61 +208,32 @@ MIST-Q maps all on-chip hardware security peripherals into the `0x1000_0000` mem
 
 ---
 
-## Quick Start
-
-### 1. Prerequisites
-- RISC-V GCC toolchain (`riscv64-unknown-elf-gcc` or `riscv-none-elf-gcc`)
-- Icarus Verilog (`iverilog`, `vvp`) & Verilator (`verilator`)
-- Python 3
-
-### 2. Run Smoke Simulation
-```bash
-make          # or ./build.sh sim
-```
-
-### 3. Run Security & Privilege Verification
-```bash
-make security # runs U-mode, Smepmp MML, and CFI tests
-```
-
-### 4. Run Benchmarks
-```bash
-make bench     # runs cycle-accurate CoreMark + Dhrystone and prints markdown report
-```
-
-### 5. Run Full Regression Battery
-```bash
-make test      # validates all 123 tests against tests/expected.txt
-```
-
----
-
 ## Repository Layout
 
 ```
 MIST-Q/
 ├── Makefile                    top-level build & test entry point
+├── README.md                   core overview, specifications, and documentation
 ├── build.sh                    multi-target simulation & test driver
 ├── run_tests.sh                automated regression runner (checks against tests/expected.txt)
 ├── run_isa.sh                  official Berkeley riscv-tests ISA suite runner
 ├── security.sh                 privilege isolation, Smepmp & CFI verification runner
-├── diagram.svg                 vector architecture & FSM diagram
 ├── benchmark.md                comprehensive CoreMark & Dhrystone report
 ├── tests_report.md             complete verification & regression report
 ├── rtl/
-│   ├── mist_q_soc.sv            MIST-Q RoT SoC top-level with PQC memory map
-│   ├── mist_q_keccak32.sv       32-bit wrapper for 1600-bit Keccak permutation
-│   ├── mist_q_ntt32.sv          32-bit wrapper for Kyber NTT butterfly unit
-│   ├── mist_q_aes.sv            FIPS-197 AES-128 constant-time block cipher
-│   ├── mist_q_sha256.sv         FIPS-180-4 SHA-256 constant-time compression engine
-│   ├── five_sipp_af_keccak.sv       Keccak-f[1600] 25-lane core logic
-│   └── five_sipp_af_ntt.sv          Kyber NTT butterfly math engine (mod 3329)
+│   ├── mist_q_soc.sv           MIST-Q RoT SoC top-level with PQC memory map
+│   ├── mist_q_keccak32.sv      32-bit wrapper for 1600-bit Keccak permutation
+│   ├── mist_q_ntt32.sv         32-bit wrapper for Kyber NTT butterfly unit
+│   ├── mist_q_aes.sv           FIPS-197 AES-128 constant-time block cipher
+│   ├── mist_q_sha256.sv        FIPS-180-4 SHA-256 constant-time compression engine
+│   ├── five_sipp_af_keccak.sv  Keccak-f[1600] 25-lane core logic
+│   └── five_sipp_af_ntt.sv     Kyber NTT butterfly math engine (mod 3329)
 ├── shared/
-│   ├── three_sipp_esr/rtl/            shared verified leaf cells (ALU, RegFile, MulDiv, CSR, etc.)
+│   ├── three_sipp_esr/rtl/     shared verified leaf cells (ALU, RegFile, MulDiv, CSR, etc.)
 │   ├── mist_es/rtl/            mist_es_core (SECURE mode multi-cycle engine)
 │   └── sw/                     linker scripts and binary utilities (bin2hex.py)
 ├── tb/
-│   └── tb_mist_q.sv             top-level self-checking testbench
+│   └── tb_mist_q.sv            top-level self-checking testbench
 ├── coremark/                   CoreMark benchmark scripts and documentation
 ├── dhrystone/                  Dhrystone 2.1 benchmark sources and runner
 ├── bench/                      cycle-accurate Verilator benchmark suite & reporting
