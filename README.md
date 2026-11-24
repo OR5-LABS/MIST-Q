@@ -54,27 +54,11 @@ A compact, fully verified **RV32IMAC** post-quantum **Root-of-Trust (RoT)** proc
 
 ## Resource Utilization
 
-Synthesized and implemented targeting the **AMD Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
+Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`).
 
-| Configuration | Slice LUTs | Registers (FF) | DSP48E1 | BRAM | Target Platform |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **MIST-Q Core (`mist_es_core` SECURE)** | 4,362 | 1,400 | 4 | 0 | — |
-| **MIST-Q RoT SoC (Core + PQC Subsystem)** | 8,945 | 3,120 | 4 | 32 | Digilent Arty A7 |
-
-### Core & Subsystem Hierarchical Breakdown
-
-| Sub-Module / Unit | Description | Slice LUTs (FFs) |
-| :--- | :--- | :---: |
-| `mist_es_core` | Multi-cycle SECURE core (M/U, Smepmp, CFI, ALU, MulDiv) | 4,362 (1,400 FFs) |
-| `gandiva_regfile_ecc` | GPR File with SECDED (39, 32) Hamming code ECC | 1,596 (0 FFs) |
-| `gandiva_csr` | CSR File (Zicsr, Machine/User, 8-region PMP/Smepmp) | 2,054 (965 FFs) |
-| `five_sipp_af_keccak` / `mist_q_keccak32` | 25-lane 1600-bit Keccak-f[1600] permutation coprocessor | 2,150 (820 FFs) |
-| `five_sipp_af_ntt` / `mist_q_ntt32` | Kyber (ML-KEM) Number Theoretic Transform butterfly engine | 780 (210 FFs) |
-| `mist_q_aes` | FIPS-197 AES-128 constant-time block cipher | 920 (360 FFs) |
-| `mist_q_sha256` | FIPS-180-4 SHA-256 constant-time hash compression engine | 733 (330 FFs) |
-
----
-
+| Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **MIST-Q Core (OOC)** | **12,664** | 12,564 | 100 | **5,055** | **13** | **5.0** | **20.0%** |
 ## Benchmark Metrics
 
 Measured in cycle-accurate Verilator simulation compiled with `riscv64-unknown-elf-gcc -O2 -march=rv32imac_zicsr -mabi=ilp32`.
