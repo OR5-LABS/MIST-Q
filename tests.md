@@ -48,6 +48,21 @@ The core is verified against the official RISC-V compliance test suites adapted 
 | **rv32mi** | Machine privilege and security CSRs | 43 | 43 | **100.0%** | **PASS** |
 | **TOTAL** | **Full Ratified Instruction Set Coverage** | **116** | **116** | **100.0%** | **PASS** |
 
+### Cryptographic Root-of-Trust & Security Validation (`security.sh`)
+
+| Target / Subsystem | Security Verification Scope | Observed Behavior | Status |
+| :--- | :--- | :--- | :---: |
+| **TRNG Entropy Source** | 32-bit Galois LFSR with polynomial `0x8000_0057` | Advances entropy state on read @ `0x1000_0000` | **PASS** |
+| **Capability ID Register** | RoT capability advertisement (`0x5051_0001` = "PQ1") | Verified bit-accurate constant ID read | **PASS** |
+| **Sponge Mixing Engine** | SHA-3 style digest absorption & golden ratio mixing | Absorb and reset (`0x1000_0008` / `0x1000_000C`) pass | **PASS** |
+| **Keccak-f[1600] Accelerator** | 25-lane 1600-bit permutation coprocessor (`mist_q_keccak32.sv`) | Word-mode control, load, permute, squeeze pass | **PASS** |
+| **Kyber NTT Accelerator** | Modulo 3329 lattice butterfly arithmetic (`mist_q_ntt32.sv`) | Single-cycle NTT multiplication & butterfly pass | **PASS** |
+| **AES-128 Engine** | FIPS-197 12-cycle constant-time cipher (`mist_q_aes.sv`) | DIT side-channel clean encryption passes | **PASS** |
+| **SHA-256 Engine** | FIPS-180-4 65-cycle constant-time engine (`mist_q_sha256.sv`) | 512-bit message block compression passes | **PASS** |
+| **Privilege Isolation** | Machine CSR & `MRET` protection against User mode | `csrr mstatus`, `csrw mscratch`, `mret` trap (`mcause=2`) | **PASS** |
+| **Smepmp Lockdown (MML)** | Machine Mode Lockdown (`mseccfg.MML`) full rule set | Locked rules are M-only, unmapped execute traps | **PASS** |
+| **Control-Flow Integrity** | Hardware shadow stack + landing pad instruction validation | Corrupted return addresses and invalid branch targets trap | **PASS** |
+
 ---
 
 ## 4. Benchmark Characterization & Performance Values
