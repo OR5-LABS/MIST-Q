@@ -100,9 +100,9 @@ build_smoke() {
 
   echo "Building MIST-Q SoC (MIST-ES SECURE + PQC block)..."
   "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_mist_q \
-    "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" "$G/gandiva_regfile_ecc.sv" \
-    "$G/gandiva_muldiv.sv" "$G/gandiva_csr.sv" "$G/gandiva_rvc.sv" \
-    "$G/gandiva_immgen.sv" "$G/gandiva_branch.sv" "$G/gandiva_decode.sv" "$G/gandiva_pmp.sv" \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" "$G/three_sipp_esr_regfile_ecc.sv" \
+    "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_csr.sv" "$G/three_sipp_esr_rvc.sv" \
+    "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_branch.sv" "$G/three_sipp_esr_decode.sv" "$G/three_sipp_esr_pmp.sv" \
     shared/mist_es/rtl/mist_es_core.sv \
     rtl/five_sipp_af_keccak.sv rtl/mist_q_keccak32.sv \
     rtl/five_sipp_af_ntt.sv rtl/mist_q_ntt32.sv \

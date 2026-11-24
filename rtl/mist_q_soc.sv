@@ -14,10 +14,10 @@
 // @0x2000_0000 · DRAM @0x8000_0000. MIST-ES itself is UNTOUCHED — this is a new
 // top-level, so there is zero regression risk to the existing cores.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module mist_q_soc
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS = 8192,
   parameter int unsigned DRAM_WORDS = 8192,
