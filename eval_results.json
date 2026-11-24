@@ -1,0 +1,54 @@
+{
+  "core": "MIST-Q",
+  "description": "Post-quantum cryptography root-of-trust RV32IMAC core with lattice/hash accelerators",
+  "verification_status": "PASS",
+  "regression": {
+    "all_passed": true,
+    "targets": [
+      {
+        "target": "build.sh",
+        "exit_code": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_isa.sh",
+        "exit_code": 0,
+        "verdict": "PASS",
+        "pass_lines": 116
+      },
+      {
+        "target": "security.sh",
+        "exit_code": 0,
+        "verdict": "PASS",
+        "pass_lines": 6
+      }
+    ]
+  },
+  "coremark": {
+    "iterations": 10,
+    "total_cycles": 7787277,
+    "cycles_per_iteration": 778727.7,
+    "coremark_per_mhz": 1.2841,
+    "crc_valid": true,
+    "seedcrc": "0xe9f5",
+    "final_crc": "0xfcaf",
+    "status": "PASS"
+  },
+  "dhrystone": {
+    "runs": 1000,
+    "total_cycles": 1290067,
+    "retired_instructions": 492029,
+    "cpi": 2.621,
+    "dhrystones_per_sec_per_mhz": 775,
+    "dmips_per_mhz": 0.441,
+    "status": "PASS"
+  },
+  "isa": {
+    "total_tests": 116,
+    "executed": 116,
+    "passed": 116,
+    "failed": 0,
+    "skipped_count": 0,
+    "skipped_tests": []
+  }
+}
