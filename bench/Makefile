@@ -10,7 +10,7 @@ BENCH_DIR   := .
 ROOT_DIR    := ..
 RTL_DIR     := $(ROOT_DIR)/rtl
 SHARED_RTL  := $(ROOT_DIR)/shared/three_sipp_esr/rtl
-KAVACHA_RTL := $(ROOT_DIR)/shared/mist_es/rtl
+MIST_ES_RTL := $(ROOT_DIR)/shared/mist_es/rtl
 
 BUILD_DIR   := $(BENCH_DIR)/build
 V_BUILD_DIR := $(BUILD_DIR)/verilator
@@ -64,17 +64,17 @@ LDFLAGS     := -T $(LINK_SCRIPT) -Wl,--gc-sections -Wl,-Map=
 
 # ---- Verilator Sources ------------------------------------------------------
 VERILATOR_SV := \
-    shared/three_sipp_esr/rtl/gandiva_pkg.sv \
-    shared/three_sipp_esr/rtl/gandiva_alu.sv \
-    shared/three_sipp_esr/rtl/gandiva_regfile.sv \
-    shared/three_sipp_esr/rtl/gandiva_regfile_ecc.sv \
-    shared/three_sipp_esr/rtl/gandiva_muldiv.sv \
-    shared/three_sipp_esr/rtl/gandiva_csr.sv \
-    shared/three_sipp_esr/rtl/gandiva_rvc.sv \
-    shared/three_sipp_esr/rtl/gandiva_immgen.sv \
-    shared/three_sipp_esr/rtl/gandiva_branch.sv \
-    shared/three_sipp_esr/rtl/gandiva_decode.sv \
-    shared/three_sipp_esr/rtl/gandiva_pmp.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_pkg.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_alu.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_regfile.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_regfile_ecc.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_muldiv.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_csr.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_rvc.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_immgen.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_branch.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_decode.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_pmp.sv \
     shared/mist_es/rtl/mist_es_core.sv \
     rtl/five_sipp_af_keccak.sv \
     rtl/mist_q_keccak32.sv \

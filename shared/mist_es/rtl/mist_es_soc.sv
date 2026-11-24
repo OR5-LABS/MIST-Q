@@ -5,16 +5,16 @@
 // Includes the RISC-V Debug Module + JTAG DTM (mist_es_debug). Drive the JTAG
 // pins from an external adapter (OpenOCD); tie tck/tms/tdi low if unused.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module mist_es_soc
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS = 8192,
   parameter int unsigned DRAM_WORDS = 8192,
   parameter logic [XLEN-1:0] DRAM_BASE   = 32'h8000_0000,
   parameter logic [XLEN-1:0] TOHOST_ADDR = 32'h2000_0000,
-`ifdef KAVACHA_SECURE
+`ifdef MIST_ES_SECURE
   parameter bit SECURE = 1'b1     // -DKAVACHA_SECURE -> User mode + PMP
 `else
   parameter bit SECURE = 1'b0     // default: minimal PicoRV32-class footprint
