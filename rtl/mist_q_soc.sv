@@ -1,5 +1,5 @@
 // ============================================================================
-// mist_q_soc.sv — "MIST-Q" (Shiva's eye): a post-quantum Root-of-Trust core.
+// mist_q_soc.sv — "MIST-Q": a post-quantum Root-of-Trust core.
 //
 // MIST-Q is the OR5 family's SECURITY / PQC class — the OpenTitan- and
 // PQShield-analogue. It composes VERIFIED family pieces into one secure enclave:
