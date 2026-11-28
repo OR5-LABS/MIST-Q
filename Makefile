@@ -1,6 +1,6 @@
 # Makefile -- top-level entry point for MIST-Q workflows
 
-.PHONY: all sim security upriv mml cfi dhrystone coremark bench isa test clean help
+.PHONY: all sim security upriv mml cfi dhrystone coremark bench isa test clean help arch
 
 all: sim
 
@@ -31,11 +31,15 @@ bench:
 isa:
 	./run_isa.sh
 
+arch:
+	$(MAKE) -C arch-test test
+
 test:
 	./run_tests.sh
 
 clean:
 	./build.sh clean
+	$(MAKE) -C arch-test clean
 	$(MAKE) -C bench clean
 	rm -rf sim/ build/isa/ dhrystone/build/
 
@@ -50,5 +54,6 @@ help:
 	@echo "  make coremark     run CoreMark 1.0 benchmark (cycle-accurate Verilator)"
 	@echo "  make bench        run full Verilator benchmark suite & report"
 	@echo "  make isa          run official riscv-tests ISA suites (RV32IMAC)"
+	@echo "  make arch         run the official riscv-arch-test suites (clones the suite on first use)"
 	@echo "  make test         run full regression check against tests/expected.txt"
 	@echo "  make clean        clean simulation & benchmark artifacts"

@@ -46,7 +46,7 @@ Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) o
 - **Not yet a secure root of trust.** It inherits MIST-ES's SECURE-build gaps: User-mode access to Machine CSRs and `MRET` is not trapped, and `mseccfg.MML` is not enforced.
 - The entropy source is a 32-bit LFSR, not a true random number generator. It is **not** a true random number generator and must not be used for key generation.
 - No side-channel hardening or security evaluation has been done.
-- No riscv-arch-test (RISCOF) results, riscv-formal proofs, coverage data, FPGA timing closure or ASIC results are published yet.
+- riscv-arch-test v2.7.4 results are in `tests.md` (run `./build.sh arch`). No riscv-formal proofs, coverage data or ASIC results are published yet.
 
 ## Vendored dependencies
 

@@ -2,10 +2,11 @@
 # ============================================================================
 # build.sh — build & run MIST-Q (PQC root-of-trust SoC) under Icarus Verilog.
 #
-#   ./build.sh [sim|security|isa|coremark|dhrystone|bench|clean]
+#   ./build.sh [sim|security|isa|arch|arch-sim|coremark|dhrystone|bench|clean]
 #
 #   sim / default   build & run PQC RoT smoke test under Icarus Verilog
 #   security        run privilege & security verification (U-mode, Smepmp, CFI)
+#   arch            build the signature simulator and run the riscv-arch-test suites
 #   isa             run official Berkeley riscv-tests ISA suite
 #   dhrystone       run Dhrystone 2.1 benchmark (cycle-accurate Verilator)
 #   coremark        run CoreMark 1.0 benchmark (10 iterations via Verilator)
@@ -58,6 +59,23 @@ if [[ -z "$GCC" ]]; then
 fi
 
 mkdir -p sim build programs/build
+
+# ---- RISC-V architecture tests (riscv-arch-test 2.7.4) ---------------------
+#   arch-sim  build the signature-dumping simulator (sim/tb_mist_q_arch)
+#   arch      build it, then run arch-test/run_arch_test.py (pass runner args
+#             after the action, e.g. ./build.sh arch --suite M)
+if [[ "$ACTION" == "arch-sim" || "$ACTION" == "arch" ]]; then
+  echo "Building the architecture-test simulator..."
+  # -fno-life: Verilator 5.024 crashes in its life pass on the PQC blocks
+  verilator --binary --timing -j 2 -fno-life -Wno-fatal -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC \
+    --timescale 1ns/1ps --Mdir sim/arch_obj -o ../tb_mist_q_arch -I"$G" -Irtl \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" "$G/three_sipp_esr_regfile_ecc.sv" "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_csr.sv" "$G/three_sipp_esr_rvc.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_branch.sv" "$G/three_sipp_esr_decode.sv" "$G/three_sipp_esr_pmp.sv" shared/mist_es/rtl/mist_es_core.sv rtl/five_sipp_af_keccak.sv rtl/mist_q_keccak32.sv rtl/five_sipp_af_ntt.sv rtl/mist_q_ntt32.sv rtl/mist_q_aes.sv rtl/mist_q_sha256.sv rtl/mist_q_soc.sv tb/tb_mist_q_arch.sv
+  if [[ "$ACTION" == "arch" ]]; then
+    shift
+    exec "$PYTHON" arch-test/run_arch_test.py "$@"
+  fi
+  exit 0
+fi
 
 # ---- Benchmark Targets -----------------------------------------------------
 if [[ "$ACTION" == "dhrystone" ]]; then
