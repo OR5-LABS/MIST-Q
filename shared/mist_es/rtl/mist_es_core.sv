@@ -557,7 +557,8 @@ module mist_es_core
                             cfi_bad_ret                   ? 32'd2 :
                             cfi_bad_lpad                  ? 32'd1 :
                             (acc_load_fault|acc_store_fault) ? alu_y :
-                            illegal_eff                     ? instr : 32'b0;
+                            illegal_eff                     ? instr :
+                            (d_is_ebreak & ~d_is_ecall)     ? pc : 32'b0;  // breakpoint: mtval = EBREAK address
   logic [XLEN-1:0] mtvec_w, mepc_w;
   logic [XLEN-1:0] seq_next;          // next PC ignoring interrupts (set below)
   wire             irq_req;
