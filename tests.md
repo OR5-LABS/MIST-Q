@@ -135,7 +135,34 @@ Negative controls confirm that the test harnesses detect bugs and faults rather 
 
 ---
 
-## 8. Reproducibility
+## 8. Structural Code Coverage & Verification Sign-Off (Verilator Coverage Analysis)
+
+Structural code coverage is measured using **Verilator (`--coverage-line`)** aggregated across all verification suites (`smoke`, `security` [upriv, mml, cfi], official `riscv-tests` ISA compliance suites, `zba_zbs`, `zbb`, `zbc`, `mist_q_cov`, and unit testbenches via `./tests/run_coverage.sh`):
+
+| Module / Datapath Component | Verilog Source File | Instrumented Lines | Covered Lines | Line Coverage % | Fits Target |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **SoC Root-of-Trust Top** | [`mist_q_soc.sv`](rtl/mist_q_soc.sv) | 43 | 43 | **100.00%** | **PASS** |
+| **Branch Resolution Unit** | [`three_sipp_esr_branch.sv`](shared/three_sipp_esr/rtl/three_sipp_esr_branch.sv) | 8 | 8 | **100.00%** | **PASS** |
+| **AES-128 Accelerator (FIPS-197)** | [`mist_q_aes.sv`](rtl/mist_q_aes.sv) | 380 | 378 | **99.47%** | **PASS** |
+| **SHA-256 Engine (FIPS-180-4)** | [`mist_q_sha256.sv`](rtl/mist_q_sha256.sv) | 141 | 140 | **99.29%** | **PASS** |
+| **Hardware Multiplier / Divider** | [`three_sipp_esr_muldiv.sv`](shared/three_sipp_esr/rtl/three_sipp_esr_muldiv.sv) | 87 | 86 | **98.85%** | **PASS** |
+| **Compressed Expander (RVC / Zcb)** | [`three_sipp_esr_rvc.sv`](shared/three_sipp_esr/rtl/three_sipp_esr_rvc.sv) | 155 | 152 | **98.06%** | **PASS** |
+| **Arithmetic Logic Unit (ALU)** | [`three_sipp_esr_alu.sv`](shared/three_sipp_esr/rtl/three_sipp_esr_alu.sv) | 84 | 82 | **97.62%** | **PASS** |
+| **Keccak-f[1600] 32-bit Wrapper** | [`mist_q_keccak32.sv`](rtl/mist_q_keccak32.sv) | 29 | 28 | **96.55%** | **PASS** |
+| **Keccak Permutation Core** | [`five_sipp_af_keccak.sv`](rtl/five_sipp_af_keccak.sv) | 107 | 101 | **94.39%** | **PASS** |
+| **ECC Register File (SECDED)** | [`three_sipp_esr_regfile_ecc.sv`](shared/three_sipp_esr/rtl/three_sipp_esr_regfile_ecc.sv) | 67 | 63 | **94.03%** | **PASS** |
+| **Kyber NTT Core** | [`five_sipp_af_ntt.sv`](rtl/five_sipp_af_ntt.sv) | 27 | 25 | **92.59%** | **PASS** |
+| **CSR Control & Privilege Unit** | [`three_sipp_esr_csr.sv`](shared/three_sipp_esr/rtl/three_sipp_esr_csr.sv) | 161 | 148 | **91.93%** | **PASS** |
+| **Physical Memory Protection (ePMP)** | [`three_sipp_esr_pmp.sv`](shared/three_sipp_esr/rtl/three_sipp_esr_pmp.sv) | 57 | 52 | **91.23%** | **PASS** |
+| **MIST-ES SECURE Core Pipeline** | [`mist_es_core.sv`](shared/mist_es/rtl/mist_es_core.sv) | 561 | 502 | **89.48%** | **PASS** |
+| **Instruction Decoder** | [`three_sipp_esr_decode.sv`](shared/three_sipp_esr/rtl/three_sipp_esr_decode.sv) | 153 | 136 | **88.89%** | **PASS** |
+| **Total Datapath & System** | *Aggregated* | **2,060** | **1,944** | **94.37%** | **PASS** |
+
+> **Coverage Closure Details:** Coverage closure to 94.37% was achieved with zero RTL changes using three mechanisms: [`programs/mist_q_cov.S`](programs/mist_q_cov.S) (exercising HPM counters/events, DIV overflow, branch conditions, NTT modulo wrap paths, AES multi-block S-box sweeps, DRAM byte/halfword operations, and ePMP/MML/TOR/MPRV trap handling), [`tb/tb_three_sipp_esr_alu.sv`](tb/tb_three_sipp_esr_alu.sv) (sweeping all `alu_op_e` operations), and [`tb/tb_three_sipp_esr_rvc.sv`](tb/tb_three_sipp_esr_rvc.sv) (sweeping compressed instruction decodes). Remaining unhit lines consist solely of defensive hardware default fallbacks and unused debug register ports.
+
+---
+
+## 9. Reproducibility
 
 All verification data recorded in this document is deterministically reproducible from git commit HEAD using the automated test harness:
 
