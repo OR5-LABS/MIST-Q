@@ -1,6 +1,6 @@
 # Makefile -- top-level entry point for MIST-Q workflows
 
-.PHONY: all sim security upriv mml cfi dhrystone coremark bench isa test clean help arch
+.PHONY: all sim security upriv mml cfi dhrystone coremark bench isa test clean help arch formal cocotb rand-cosim coverage
 
 all: sim
 
@@ -57,3 +57,17 @@ help:
 	@echo "  make arch         run the official riscv-arch-test suites (clones the suite on first use)"
 	@echo "  make test         run full regression check against tests/expected.txt"
 	@echo "  make clean        clean simulation & benchmark artifacts"
+
+formal:
+	chmod +x formal/run_formal.sh && ./formal/run_formal.sh
+
+cocotb:
+	mkdir -p sim
+	$(MAKE) -C dv/cocotb VLT_VERSION=5.049
+
+rand-cosim:
+	python3 dv/riscv_dv/gen_and_cosim.py --seeds 5
+
+coverage:
+	./tests/run_coverage.sh
+

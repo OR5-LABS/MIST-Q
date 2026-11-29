@@ -1,0 +1,35 @@
+[options]
+mode bmc
+depth 25
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_pkg.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_alu.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_regfile.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_muldiv.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_csr.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_rvc.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_immgen.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_branch.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_decode.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/three_sipp_esr/rtl/three_sipp_esr_pmp.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl shared/mist_es/rtl/mist_es_core.sv
+read -formal -sv -DRISCV_FORMAL -Ishared/three_sipp_esr/rtl -Ishared/mist_es/rtl -Irtl formal/mist_q_formal.sv
+prep -top mist_q_formal
+
+[files]
+shared/three_sipp_esr/rtl/three_sipp_esr_pkg.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_alu.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_regfile.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_muldiv.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_csr.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_rvc.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_immgen.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_branch.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_decode.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_pmp.sv
+shared/mist_es/rtl/mist_es_core.sv
+formal/mist_q_formal.sv
