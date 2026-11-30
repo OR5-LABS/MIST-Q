@@ -122,7 +122,7 @@ module tb_mist_q_debug;
 
     // (1) IDCODE
     scan_dr(32, 64'd0, cap); idcode = cap[31:0];
-    check("idcode", idcode, neg ? 32'h0BAD_C0DE : 32'h4B41_5641);
+    check("idcode", idcode, neg ? 32'h0BAD_C0DE : 32'h4D49_5355);
 
     // (2) select DMI, activate DM, request halt
     scan_ir(5'h11);
