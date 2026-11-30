@@ -2,11 +2,8 @@
 //   vvp sim/tb_mist_q +IMEM=programs/build/mist_q_smoke.hex
 //                   [+DMEM=<hex>] [+TIMEOUT=<cycles>]
 // tohost == 1 -> PASS, else FAIL.
-// +DMEM loads an initial image into DRAM (0x8000_0000); used by run_isa.sh to
-// preload the .data/.rodata image of the official riscv-tests. Omitting it
-// leaves DRAM zeroed, exactly as before.
-// +TIMEOUT overrides the 20000-cycle watchdog (riscv-tests need more cycles on
-// this multi-cycle core).
+// +DMEM loads an initial image into DRAM (0x8000_0000).
+// +TIMEOUT overrides the 20000-cycle watchdog.
 `timescale 1ns/1ps
 module tb_mist_q;
   logic clk = 1'b0; always #5 clk = ~clk;
