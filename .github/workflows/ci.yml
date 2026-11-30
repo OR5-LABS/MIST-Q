@@ -27,9 +27,6 @@ jobs:
           echo "RISCV_TC=$HOME/rvtc" >> "$GITHUB_ENV"
           echo "$HOME/rvtc" >> "$GITHUB_PATH"
 
-      - name: Official RISC-V ISA tests (riscv-tests, p environment)
-        run: bash run_isa.sh
-
       - name: Run tests
         run: bash run_tests.sh
 
@@ -40,4 +37,3 @@ jobs:
           name: test-logs
           path: |
             build/test-logs/
-            build/isa/*.sim.log

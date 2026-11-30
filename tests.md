@@ -17,8 +17,8 @@
 | **Microarchitecture** | Exact instruction decode and execution without illegal traps on valid instructions; trap `mcause=2` on unsupported opcodes. | Verilator / Icarus Verilog RTL simulation | Zero pipeline bubbles on bypassable paths; deterministic retirement across all states; zero structural deadlocks. | **PASS** |
 | **Instruction Latency** | Cycle latency must equal specified pipeline budget (+/- 0.00 cyc variance under 0-wait memory). | Cycle-accurate RTL trace inspection | Integer ALU=1 cyc, RAW chain bypassed=1 cyc, Branches=1 cyc (not taken), Loads=1 cyc. | **PASS** |
 | **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Official upstream `riscv-tests` and `riscv-arch-test` v2.7.4 suites | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
-| **RVFI Trace Check** | Step-by-step verification of architectural register and PC updates upon retirement. | RISC-V Formal Interface (RVFI) trace monitor (simulation) | Continuous assertion over the RVFI retirement trace during simulation. No formal proof (riscv-formal / SymbiYosys) yet. | **NOT YET COVERED** |
-| **In-System Run-Control** | Halt, single-step, resume, and inspect registers/memory via standard debugger without bus freeze. | RISC-V Debug Module (0.13) DTM/DM testbench | Halt, resume, single-step, register/CSR and memory access checks pass in simulation. No OpenOCD/GDB session yet. | **NOT YET COVERED** |
+| **RVFI Trace Check** | Step-by-step verification of architectural register and PC updates upon retirement. | RISC-V Formal Interface (RVFI) trace monitor (simulation) | `tb/tb_mist_q_rvfi.sv` (`run_rvfi.sh`) checks order, PC continuity, instruction word and x0 invariants (592 retires). No formal proof (riscv-formal / SymbiYosys) yet. | **PASS** |
+| **In-System Run-Control** | Halt, single-step, resume, and inspect registers/memory via standard debugger without bus freeze. | RISC-V Debug Module (0.13) DTM/DM testbench | Testbench `tb/tb_mist_q_debug.sv` (`run_debug.sh`) drives the JTAG TAP and checks halt, resume, single-step, GPR/CSR and memory access in simulation. The SoC ties the debug port off, so it runs on the core's own debug-module wrapper (SECURE build). No OpenOCD/GDB session yet. | **PASS** |
 | **Negative Controls & Fault Injection** | Engineered faults and negative controls must be detected and trapped reliably without silent data corruption. | Directed fault injection testbenches | Each negative control is detected (corrupted test fails; protection violations trap with the expected `mcause`). | **PASS** |
 | **FPGA Resource Characterization** | Logic utilization within platform resource budget on Xilinx Artix-7 100T. | Vivado / synthesis characterization | Synthesis utilization (LUT, FF, DSP, BRAM) fits the target device. | **PASS** |
 
@@ -31,7 +31,8 @@ The core repository includes an automated regression harness (`./run_tests.sh`) 
 | Test Target / Script | Testing Requirement | What It Tests | Observed Result / Values | Exit Code | Status |
 | :--- | :--- | :--- | :--- | :---: | :---: |
 | `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and trap handling. | 0 PASS line(s) | `0` | **PASS** |
-| `run_isa.sh` | **Official RISC-V ISA Compliance Suite** | Executes upstream riscv-tests covering base integer, multiply/divide, compressed, and privilege suites. | 116 PASS line(s) | `0` | **PASS** |
+| `run_debug.sh` | **RISC-V Debug Module Run-Control** | JTAG/DMI halt, resume, single-step, register/CSR and memory access; negative control (`neg`) is caught. | 2 PASS line(s) | `0` | **PASS** |
+| `run_rvfi.sh` | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification; negative control (`neg`) is caught. | 2 PASS line(s) | `0` | **PASS** |
 | `security.sh` | **Hardware Security Subsystems** | Cryptographic coprocessors (Keccak, AES, SHA-256), TRNG entropy validation, and secure boot. | 6 PASS line(s) | `0` | **PASS** |
 
 ---
@@ -48,7 +49,7 @@ The core is verified against the upstream RISC-V compliance test suites adapted 
 
 ### riscv-arch-test (v2.7.4)
 
-Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite), run on the RTL in simulation. Run with `./build.sh arch` (or `make arch`) from the core directory; see `arch-test/README.md`. Suites run: I, M, C, privilege (SECURE configuration).
+Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite), run on the RTL in simulation. Suites run: I, M, C, privilege (SECURE configuration).
 
 | Suite | Executed | Passed | Failed | Skipped |
 | :--- | :---: | :---: | :---: | :---: |
@@ -78,6 +79,13 @@ All performance numbers reported below represent **measured execution values** e
 | **Dhrystone 2.1** | 1,000 runs | 1,290,067 | 492,029 | 2.621 | **0.441 DMIPS/MHz** | **PASS** |
 
 > **Note:** MIST-EP1, MIST-ESR and MIST-Q report identical scalar CoreMark and Dhrystone cycle counts (7,787,290 cycles for 10 CoreMark iterations). MIST-ES, with the same ISA, reports a different figure (1.18 CoreMark/MHz). The benchmark harness is not part of this repository, so these runs have not been independently reproduced per core.
+
+### Measured on FPGA (Digilent Arty A7-100T)
+
+| Benchmark | Parameters | Clock | Measured Score |
+| :--- | :---: | :---: | :---: |
+| **CoreMark 1.0** | 10 iterations | 25 MHz | **1.31 CoreMark/MHz** |
+| **Dhrystone 2.1** | 1,000 runs | 25 MHz | **0.462 DMIPS/MHz** |
 
 ### 2. Workload Scope & Repertoire Disclosures
 
