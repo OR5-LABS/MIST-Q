@@ -118,7 +118,7 @@ All performance numbers reported below represent **measured execution values** e
 ### Microarchitectural Disclosures & Pipeline Hazards
 
 - **Pipeline Forwarding & Hazards:** None; the core is a non-pipelined multi-cycle FSM (`FETCH -> EXEC -> {LOAD | MD} -> FETCH`) with no forwarding, branch prediction or speculation. Misaligned accesses and compressed-instruction fetches across a word boundary take extra states (`FETCH2`, `LOAD2`, `STORE2`); atomics use `AMO_LD`/`AMO_ST`.
-- **Crypto Timing:** Constant-time execution datapath on cryptographic modules to prevent timing side-channel attacks.
+- **Crypto Timing:** Every crypto block has a data-independent cycle count: AES-128 runs 11 rounds (12 cycles), SHA-256 runs 64 rounds (65 cycles), Keccak-f[1600] runs a fixed 24 rounds, and the Kyber NTT butterfly is purely combinational with no busy phase. This covers cycle-count timing only; no power or EM side-channel analysis was done.
 
 ---
 
