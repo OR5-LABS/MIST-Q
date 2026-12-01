@@ -75,8 +75,8 @@ build_smoke() {
     "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_csr.sv" "$G/three_sipp_esr_rvc.sv" \
     "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_branch.sv" "$G/three_sipp_esr_decode.sv" "$G/three_sipp_esr_pmp.sv" \
     shared/mist_es/rtl/mist_es_core.sv \
-    rtl/five_sipp_af_keccak.sv rtl/mist_q_keccak32.sv \
-    rtl/five_sipp_af_ntt.sv rtl/mist_q_ntt32.sv \
+    shared/five_sipp_af/rtl/five_sipp_af_keccak.sv rtl/mist_q_keccak32.sv \
+    shared/five_sipp_af/rtl/five_sipp_af_ntt.sv rtl/mist_q_ntt32.sv \
     rtl/mist_q_aes.sv rtl/mist_q_sha256.sv \
     rtl/mist_q_soc.sv tb/tb_mist_q.sv > sim/iverilog.log 2>&1 \
     || { echo "iverilog failed:"; cat sim/iverilog.log; exit 1; }

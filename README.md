@@ -152,10 +152,8 @@ MIST-Q/
 │   ├── mist_q_keccak32.sv      32-bit wrapper for the Keccak permutation
 │   ├── mist_q_ntt32.sv         32-bit wrapper for the Kyber NTT butterfly
 │   ├── mist_q_aes.sv           AES-128 constant-time block cipher
-│   ├── mist_q_sha256.sv        SHA-256 constant-time compression engine
-│   ├── five_sipp_af_keccak.sv  Keccak-f[1600] 25-lane core logic
-│   └── five_sipp_af_ntt.sv     Kyber NTT butterfly math engine (mod 3329)
-├── shared/                     MIST-ES SECURE core, shared leaf cells, linker scripts
+│   └── mist_q_sha256.sv        SHA-256 constant-time compression engine
+├── shared/                     MIST-ES SECURE core, 5-SIPP-AF PQC blocks, shared leaf cells, linker scripts
 ├── tb/                         testbenches
 ├── tests/                      regression test baseline (expected.txt)
 └── programs/                   assembly smoke and security test sources
