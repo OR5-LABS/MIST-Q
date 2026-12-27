@@ -1,6 +1,6 @@
 # mist_q_smoke.S — exercises the MIST-Q PQC root-of-trust security block.
 #   1. capability ID reads 0x50510001 (advertises the PQC RoT)
-#   2. the TRNG returns two different words (hardware entropy advances)
+#   2. the PRNG returns two different words (it advances on read)
 #   3. the SHA-3-style sponge digest changes after absorbing a word
 # Reports PASS (tohost=1) only if all three hold, else FAIL (tohost=2).
     .section .text.init, "ax"
@@ -14,7 +14,7 @@ _start:
     li   t2, 0x50510001
     bne  t1, t2, fail
 
-    # (2) TRNG entropy: two consecutive reads must differ
+    # (2) PRNG: two consecutive reads must differ
     lw   t3, 0(t0)
     lw   t4, 0(t0)
     beq  t3, t4, fail

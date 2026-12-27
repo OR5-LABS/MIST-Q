@@ -30,7 +30,7 @@ A compact **RV32IMAC** post-quantum **Root-of-Trust (RoT)** core: the **MIST-ES 
 | **Reliability** | SECDED (39, 32) ECC-protected register file |
 | **Control-Flow Integrity** | Hardware shadow stack + landing pad validation |
 | **Cryptographic Subsystem** | Keccak-f[1600] / SHA-3, Kyber (ML-KEM) NTT, AES-128, SHA-256 |
-| **Entropy Source** | Hardware TRNG (Galois LFSR) |
+| **Random numbers** | Pseudo-random generator (32-bit LFSR with a fixed seed). **No entropy source**: never use it for keys |
 | **Bus Interfaces** | Harvard memory architecture (64 KB IMEM, 64 KB DRAM, MMIO) |
 | **Target FPGA** | Digilent Arty A7-100T |
 
@@ -105,10 +105,10 @@ MIST-Q maps all on-chip security peripherals into the `0x1000_0000` memory windo
 | Address Range | Device / Window | Access | Description |
 | :--- | :--- | :---: | :--- |
 | `0x0000_0000 – 0x0000_FFFF` | **IMEM** | R | 64 KB Instruction Memory (word-addressed) |
-| `0x1000_0000` | **TRNG** | R | 32-bit maximal Galois LFSR; advances state on read |
+| `0x1000_0000` | **PRNG** | R | 32-bit Galois LFSR with a fixed seed, predictable; advances on read |
 | `0x1000_0004` | **RoT Capability ID** | R | Advertises `0x5051_0001` ("PQ1": PQC Root-of-Trust v1) |
-| `0x1000_0008` | **Sponge Mixer** | R/W | SHA-3 style sponge absorb (`write`) and squeeze (`read`) |
-| `0x1000_000C` | **Sponge Reset** | W | Resets sponge digest to SHA-2 initial vector (`0x6A09_E667`) |
+| `0x1000_0008` | **Word mixer** | R/W | Mixes written words into a 32-bit value; not a cryptographic hash |
+| `0x1000_000C` | **Mixer reset** | W | Sets the mixer to `0x6A09_E667` |
 | `0x1000_0100 – 0x1000_01DF` | **Keccak-f[1600]** | R/W | 25-lane 1600-bit state permutation accelerator (SHA-3), fixed 24 rounds |
 | `0x1000_0200 – 0x1000_023F` | **Kyber NTT** | R/W | Modulo 3329 Number Theoretic Transform butterfly engine (combinational, fixed latency) |
 | `0x1000_0300 – 0x1000_033F` | **AES-128** | R/W | FIPS-197 12-cycle constant-time block cipher |

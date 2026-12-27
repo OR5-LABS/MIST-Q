@@ -5,7 +5,7 @@
 // PQShield-analogue. It composes VERIFIED family pieces into one secure enclave:
 //   * mist_es_core in SECURE mode  — M/U privilege, 8-region PMP (ePMP), and
 //     SECDED-ECC-protected GPRs (fault + tamper resistance);
-//   * a memory-mapped PQC / entropy block (this file) exposing a hardware TRNG,
+//   * a memory-mapped PQC block (this file) with a fixed-seed pseudo-random generator (not for keys),
 //     a capability/ID register that advertises the PQC root-of-trust, and a
 //     SHA-3-style sponge-mix accelerator (the hook for a full Keccak-f[1600] +
 //     Kyber-NTT drop-in, both of which already exist as leaf modules in Five-SIPP-AF).
@@ -66,8 +66,8 @@ module mist_q_soc
   assign imem_rdata = imem[imem_idx];
 
   // ==========================================================================
-  // PQC / entropy security block  (base 0x1000_0000)
-  //   +0x00 R  trng     — hardware random word (advances the entropy state)
+  // PQC security block  (base 0x1000_0000)
+  //   +0x00 R  prng     — pseudo-random word (fixed seed, predictable: never use it for keys)
   //   +0x04 R  capid    — 0x50510001  ("PQ" v1): advertises the PQC root-of-trust
   //   +0x08 W  hashin   — absorb a word into the sponge mix
   //   +0x08 R  hashout  — squeeze the current digest word
@@ -75,7 +75,7 @@ module mist_q_soc
   // ==========================================================================
   localparam logic [31:0] CAP_ID   = 32'h5051_0001;         // "PQ" + version 1
   localparam logic [31:0] SPONGE_IV = 32'h6A09_E667;        // SHA-2 IV, reused as seed
-  logic [31:0] trng_state;                                   // 32-bit maximal LFSR
+  logic [31:0] prng_state;                                   // 32-bit maximal LFSR
   logic [31:0] sponge;                                       // running digest word
 
   wire [3:0]  pqc_off = dmem_addr[3:0];
@@ -153,7 +153,7 @@ module mist_q_soc
         in_ntt             ? ntt_rdata    :
         in_aes             ? aes_rdata    :
         in_sha             ? sha_rdata    :
-        (pqc_off == 4'h0)  ? trng_state   :
+        (pqc_off == 4'h0)  ? prng_state   :
         (pqc_off == 4'h4)  ? CAP_ID       :
         (pqc_off == 4'h8)  ? sponge       : 32'h0;
 
@@ -181,18 +181,18 @@ module mist_q_soc
     dmem_be[0] ? dmem_wdata[7:0]   : cur_word[7:0]
   };
 
-  // a read of the TRNG port advances the entropy state (Galois LFSR, poly 0x80000057)
-  wire trng_read = dmem_re && in_pqc && !in_keccak && !in_ntt && !in_aes && !in_sha && (pqc_off == 4'h0);
-  wire [31:0] lfsr_next = trng_state[0] ? ((trng_state >> 1) ^ 32'h8000_0057)
-                                        : (trng_state >> 1);
+  // a read of the PRNG port advances it (Galois LFSR, poly 0x80000057)
+  wire prng_read = dmem_re && in_pqc && !in_keccak && !in_ntt && !in_aes && !in_sha && (pqc_off == 4'h0);
+  wire [31:0] lfsr_next = prng_state[0] ? ((prng_state >> 1) ^ 32'h8000_0057)
+                                        : (prng_state >> 1);
 
   always_ff @(posedge clk) begin
     tohost_we_r <= 1'b0;
     if (rst) begin
-      trng_state <= 32'hACE1_2345;   // non-zero seed
+      prng_state <= 32'hACE1_2345;   // non-zero seed
       sponge     <= SPONGE_IV;
     end else begin
-      if (trng_read) trng_state <= lfsr_next;
+      if (prng_read) prng_state <= lfsr_next;
       if (dmem_we) begin
         if (in_dram) dram[dram_idx] <= merged_word;
         else if (in_pqc && !in_keccak && !in_ntt && !in_aes && !in_sha && pqc_off == 4'h8)

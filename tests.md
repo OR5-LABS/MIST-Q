@@ -1,7 +1,7 @@
 # Verification & Test Report — MIST-Q
 
 **Core Identity:** MIST-Q — Post-Quantum Cryptographic Root-of-Trust RISC-V Core  
-**Target Architecture:** `RV32IMAC + Zicsr + PQC Accelerators (Keccak-f[1600], Kyber NTT, AES, SHA-256, TRNG)`  
+**Target Architecture:** `RV32IMAC + Zicsr + PQC Accelerators (Keccak-f[1600], Kyber NTT, AES, SHA-256)`  
 **Pipeline Microarchitecture:** Non-pipelined multi-cycle FSM secure core (`mist_es_core`, SECURE=1; FETCH/EXEC/LOAD/MD states, one instruction at a time, no forwarding or branch prediction) with memory-mapped Post-Quantum Lattice & Symmetric Cryptographic Coprocessors  
 **Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
 **Verification References:** `riscv-tests`, `riscv-arch-test` v2.7.4  
@@ -30,10 +30,10 @@ The core repository includes an automated regression harness (`./run_tests.sh`) 
 
 | Test Target / Script | Testing Requirement | What It Tests | Observed Result / Values | Exit Code | Status |
 | :--- | :--- | :--- | :--- | :---: | :---: |
-| `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and trap handling. | 0 PASS line(s) | `0` | **PASS** |
+| `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and trap handling. | 1 PASS line(s) | `0` | **PASS** |
 | `run_debug.sh` | **RISC-V Debug Module Run-Control** | JTAG/DMI halt, resume, single-step, register/CSR and memory access; negative control (`neg`) is caught. | 2 PASS line(s) | `0` | **PASS** |
 | `run_rvfi.sh` | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification; negative control (`neg`) is caught. | 2 PASS line(s) | `0` | **PASS** |
-| `security.sh` | **Hardware Security Subsystems** | Cryptographic coprocessors (Keccak, AES, SHA-256), TRNG entropy validation, and secure boot. | 6 PASS line(s) | `0` | **PASS** |
+| `security.sh` | **Hardware Security Subsystems** | U-mode access to machine CSRs and `MRET`, Smepmp machine-mode lockdown, control-flow integrity. | 6 PASS line(s) | `0` | **PASS** |
 
 ---
 

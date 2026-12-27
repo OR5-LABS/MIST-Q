@@ -19,7 +19,7 @@
 <text x="325" y="345" text-anchor="middle" fill="#d62828" font-weight="bold">MD (mul/div) done → next instruction</text>
 
 <path d="M510 380 V425 H80 V212" fill="none" stroke="#6f42c1" stroke-width="2.5" marker-end="url(#pqc)"/>
-<text x="295" y="435" text-anchor="middle" fill="#6f42c1" font-weight="bold">PQC Coprocessor read/write done (TRNG, Keccak, NTT, AES, SHA)</text>
+<text x="295" y="435" text-anchor="middle" fill="#6f42c1" font-weight="bold">PQC Coprocessor read/write done (PRNG, Keccak, NTT, AES, SHA)</text>
 
 <!-- forward transitions -->
 <line x1="172" y1="180" x2="238" y2="180" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
@@ -81,8 +81,8 @@
   <text x="140" y="330" text-anchor="middle" font-size="10" fill="#495057">FIPS-197 &amp; FIPS-180-4 constant-time engines</text>
 
   <rect x="20" y="346" width="240" height="42" rx="6" fill="#e2d9f3" stroke="#6f42c1" stroke-width="1.5"/>
-  <text x="140" y="364" text-anchor="middle" font-size="12" font-weight="bold" fill="#381577">Hardware TRNG Entropy</text>
-  <text x="140" y="380" text-anchor="middle" font-size="10" fill="#495057">Galois LFSR random source @ 0x1000_0000</text>
+  <text x="140" y="364" text-anchor="middle" font-size="12" font-weight="bold" fill="#381577">Pseudo-random generator</text>
+  <text x="140" y="380" text-anchor="middle" font-size="10" fill="#495057">fixed-seed LFSR @ 0x1000_0000, not for keys</text>
 </g>
 
 </g>

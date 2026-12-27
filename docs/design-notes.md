@@ -8,7 +8,7 @@
 
 ## Purpose
 
-The family's security SoC: MIST-ES in its SECURE configuration plus memory-mapped PQC and entropy blocks.
+The family's security SoC: MIST-ES in its SECURE configuration plus memory-mapped PQC blocks.
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@ The family's security SoC: MIST-ES in its SECURE configuration plus memory-mappe
 ## Microarchitecture
 
 - MIST-ES core with User mode, 8-region PMP and SECDED register file.
-- Memory-mapped security block with an entropy source, capability/ID register and a sponge accelerator.
+- Memory-mapped security block with a pseudo-random generator, capability/ID register and a sponge accelerator.
 - Keccak-f[1600], AES and NTT leaf modules in `rtl/`.
 
 ## Build and test
@@ -44,7 +44,7 @@ Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) o
 ## Known limitations
 
 - **Not yet a secure root of trust.** It inherits MIST-ES's SECURE-build gaps: User-mode access to Machine CSRs and `MRET` is not trapped, and `mseccfg.MML` is not enforced.
-- The entropy source is a 32-bit LFSR, not a true random number generator. It is **not** a true random number generator and must not be used for key generation.
+- The random number register is a 32-bit LFSR with a fixed seed. It has no entropy and must not be used for key generation.
 - No side-channel hardening or security evaluation has been done.
 - riscv-arch-test v2.7.4 results are in `tests.md` (run `./build.sh arch`). No riscv-formal proofs, coverage data or ASIC results are published yet.
 
