@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/OR5-LABS/mist_q/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/mist_q/actions/workflows/ci.yml)
 
-> **Status: research prototype.** It builds and passes its own self-checking simulations (see [Test status](#test-status)). It has not been through architectural compliance testing, formal verification or silicon, and is not yet production-ready.
+> **Status: research prototype.** What has been tested is in [tests.md](../tests.md). It has had no security evaluation.
 
 ## Purpose
 
@@ -12,46 +12,28 @@ The family's security SoC: MIST-ES in its SECURE configuration plus memory-mappe
 
 | | |
 |---|---|
-| ISA | RV32IMC (MIST-ES, SECURE build) |
+| ISA | RV32IMACB with Zbc, Zcb, Zicond, Zkne and SHA-256 instructions (MIST-ES core, SECURE build) |
 | Specialty | Hardware root of trust with post-quantum building blocks. |
 | License | MIT |
 
 ## Microarchitecture
 
 - MIST-ES core with User mode, 8-region PMP and SECDED register file.
-- Memory-mapped security block with a pseudo-random generator, capability/ID register and a sponge accelerator.
-- Keccak-f[1600], AES and NTT leaf modules in `rtl/`.
+- Shadow stack and landing pads, enabled by software (see the README).
+- Memory-mapped security block `rtl/mist_q_pqc.sv`: Keccak-f[1600], ML-KEM butterfly, AES-128 encryption, SHA-256 of one block, pseudo-random generator, capability register.
 
-## Build and test
+## Limits of the security functions
 
-Requirements: Icarus Verilog 12, Python 3 (with `numpy` for the FPU vectors), and a RISC-V GCC. Scripts look for `riscv-none-elf-gcc` on `PATH`, or in the directory given by `RISCV_TC`. On Ubuntu, `gcc-riscv64-unknown-elf` works once aliased to the `riscv-none-elf-` prefix (see `.github/workflows/ci.yml`).
-
-```bash
-./run_tests.sh             # run every test and compare with tests/expected.txt
-./run_tests.sh --baseline  # re-record the baseline after an intended change
-```
-
-`run_tests.sh` compares each script's exit code and PASS/FAIL verdict counts with the recorded baseline, because most testbenches end with `$finish` and exit 0 even on failure. Some tests include deliberate negative controls, so a baseline can contain expected FAIL lines.
-
-## Test status
-
-Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) on 19 September 2026.
-
-| Script | Exit | PASS lines | FAIL lines | Result |
-|---|---|---|---|---|
-| `build.sh` | 0 | 1 | 0 | Pass (baseline) |
-
-## Known limitations
-
-- **Not yet a secure root of trust.** It inherits MIST-ES's SECURE-build gaps: User-mode access to Machine CSRs and `MRET` is not trapped, and `mseccfg.MML` is not enforced.
 - The random number register is a 32-bit LFSR with a fixed seed. It has no entropy and must not be used for key generation.
-- No side-channel hardening or security evaluation has been done.
-- riscv-arch-test v2.7.4 results are in `tests.md` (run `./build.sh arch`). No riscv-formal proofs, coverage data or ASIC results are published yet.
+- AES has encryption only. The SHA-256 unit starts from the initial value every time, so it hashes messages of one block.
+- The register file corrects single-bit errors; a double-bit error is not reported to software.
+- The shadow stack holds 64 return addresses.
+- The cycle counts of the crypto units do not depend on the data. There are no other measures against side channels.
 
 ## Vendored dependencies
 
-- MIST-ES RTL (OR5-era snapshot) is vendored in `shared/mist_es/rtl/`.
-- Stateless datapath leaf cells from the OR5-era Three-SIPP-ESR (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/three_sipp_esr/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/three_sipp_esr](https://github.com/OR5-LABS/three_sipp_esr).
+- `shared/mist_es/rtl/` holds the MIST-ES core with atomics, bit manipulation, AES and SHA-256 instructions and control-flow integrity. MIST-ES itself does not have these.
+- `shared/three_sipp_esr/rtl/` holds the cells of the core: ALU, decoder, multiply/divide unit, register file, CSR file, PMP.
 - Common test programs, linker script and `bin2hex.py` from the OR5 tree are vendored in `shared/sw/`.
 
 ## The OR5 family
