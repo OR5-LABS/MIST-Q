@@ -51,10 +51,10 @@ A compact **RV32IMACB** post-quantum **Root-of-Trust (RoT)** core: the **MIST-ES
 
 | Method | Result |
 | :--- | :--- |
-| RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **@ACT1@** |
-| Random programs compared with Spike | @SP1@ instructions, 0 differences |
+| RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **275 / 275** |
+| Random programs compared with Spike | 2,287,482 instructions, 0 differences |
 | Formal proof: no access that the PMP or Smepmp rules deny | proved |
-| Upstream `riscv-tests` | @RT1@; the other one tests trigger registers |
+| Upstream `riscv-tests` | 109 / 110; the other one tests trigger registers |
 | Crypto blocks against NIST, OpenSSL and hashlib vectors | 11,820 vectors, 0 wrong |
 
 Details: [tests.md](tests.md).

@@ -1,145 +1,140 @@
-# Verification & Test Report — MIST-Q
+# Verification and test report: MIST-Q
 
-**Core Identity:** MIST-Q — Post-Quantum Cryptographic Root-of-Trust RISC-V Core  
-**Target Architecture:** `RV32IMAC + Zicsr + PQC Accelerators (Keccak-f[1600], Kyber NTT, AES, SHA-256)`  
-**Pipeline Microarchitecture:** Non-pipelined multi-cycle FSM secure core (`mist_es_core`, SECURE=1; FETCH/EXEC/LOAD/MD states, one instruction at a time, no forwarding or branch prediction) with memory-mapped Post-Quantum Lattice & Symmetric Cryptographic Coprocessors  
-**Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
-**Verification References:** `riscv-tests`, `riscv-arch-test` v2.7.4  
-**Verification Harness:** Automated deterministic regression via `./run_tests.sh` (tracked in `tests/expected.txt`)  
-**Overall Verification Verdict:** **PASS** (all regression targets, upstream ISA tests, `riscv-arch-test`, with CoreMark and Dhrystone measured on the Arty A7-100T FPGA)  
+MIST-Q combines the MIST-ES core (RV32IMACB with Zicsr, Zifencei, Zicntr, Zbc, Zcb, Zicond, Zkne and
+SHA-256 instructions, Machine and User mode, 8 PMP regions with Smepmp, control-flow integrity) with
+units for Keccak-f[1600], the ML-KEM butterfly, AES-128 and SHA-256. All results below belong to RTL
+commit `5063d38`. Simulators: Verilator 5.036 and Icarus Verilog 12.
 
----
+## 1. Summary
 
-## 1. Testing Requirements & Verification Methodology
+The core in MIST-Q is always built with `SECURE=1`. The same source with `SECURE=0` was also tested.
 
-| Verification Domain | Testing Requirement | Methodology / Tool | Pass / Fail Criteria | Verification Status |
-| :--- | :--- | :--- | :--- | :---: |
-| **Microarchitecture** | Exact instruction decode and execution without illegal traps on valid instructions; trap `mcause=2` on unsupported opcodes. | Verilator / Icarus Verilog RTL simulation | Deterministic retirement across all states; zero structural deadlocks. | **PASS** |
-| **Instruction Latency** | Cycle latency must equal the specified budget in §5 (+/- 0.00 cyc variance under 0-wait memory). | Cycle-accurate RTL trace inspection | Per-class latencies match the budgets in §5. | **PASS** |
-| **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Official upstream `riscv-tests` and `riscv-arch-test` v2.7.4 suites | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
-| **RVFI Trace Check** | Step-by-step verification of architectural register and PC updates upon retirement. | RISC-V Formal Interface (RVFI) trace monitor (simulation) | `tb/tb_mist_q_rvfi.sv` (`run_rvfi.sh`) checks order, PC continuity, instruction word and x0 invariants (592 retires). No formal proof (riscv-formal / SymbiYosys) yet. | **PASS** |
-| **In-System Run-Control** | Halt, single-step, resume, and inspect registers/memory via standard debugger without bus freeze. | RISC-V Debug Module (0.13) DTM/DM testbench | Testbench `tb/tb_mist_q_debug.sv` (`run_debug.sh`) drives the JTAG TAP and checks halt, resume, single-step, GPR/CSR and memory access in simulation. The SoC ties the debug port off, so it runs on the core's own debug-module wrapper (SECURE build). No OpenOCD/GDB session yet. | **PASS** |
-| **Negative Controls & Fault Injection** | Engineered faults and negative controls must be detected and trapped reliably without silent data corruption. | Directed fault injection testbenches | Each negative control is detected (corrupted test fails; protection violations trap with the expected `mcause`). | **PASS** |
-| **FPGA Resource Characterization** | Logic utilization within platform resource budget on Xilinx Artix-7 100T. | Vivado / synthesis characterization | Synthesis utilization (LUT, FF, DSP, BRAM) fits the target device. | **PASS** |
+| Method | MIST-Q (`SECURE=1`) | `SECURE=0` |
+| :--- | :--- | :--- |
+| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference) | **275 / 275** | **194 / 194** |
+| Random programs compared with Spike | 2,287,482 instructions, 0 differences | 2,000,000 instructions, 0 differences |
+| The same with random memory wait states | 541,908 instructions, 0 differences | 500,000 instructions, 0 differences |
+| Upstream `riscv-tests` (`d11abcf`) | 109 / 110 | 108 / 110 |
+| Formal proof of the PMP access rules | proved, 8 regions | – |
+| Crypto units, known and random vectors | 11,820 vectors, 0 wrong | |
 
----
+## 2. Repository regression
 
-## 2. Automated Regression Test Targets (`tests/expected.txt`)
+`./run_tests.sh` compares the exit code and the number of PASS and FAIL lines of every script with
+`tests/expected.txt`. All 5 scripts pass.
 
-The core repository includes an automated regression harness (`./run_tests.sh`) that compiles all testbenches, runs full simulation passes, and validates exit codes and PASS/FAIL verdict lines against `tests/expected.txt`:
+| Script | What it checks | PASS lines |
+| :--- | :--- | :---: |
+| `build.sh` | Smoke program on the SoC: one or two known vectors on every crypto unit, PRNG, equal cycle counts for different inputs | 1 |
+| `run_arch.sh` | Privileged rules, atomics, control-flow integrity with interrupts, all crypto vectors (tables below) | 4 |
+| `run_debug.sh` | JTAG debugging: halt, resume, register, CSR and memory access; a single step ends at the trap handler if the instruction traps, and takes no pending interrupt; `dcsr.prv` | 2 |
+| `run_rvfi.sh` | Consistency of the retirement trace | 2 |
+| `security.sh` | User mode cannot access Machine CSRs or execute `MRET`; Machine Mode Lockdown; control-flow integrity | 6 |
 
-| Test Target / Script | Testing Requirement | What It Tests | Observed Result / Values | Exit Code | Status |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and trap handling. | 1 PASS line(s) | `0` | **PASS** |
-| `run_debug.sh` | **RISC-V Debug Module Run-Control** | JTAG/DMI halt, resume, single-step, register/CSR and memory access; negative control (`neg`) is caught. | 2 PASS line(s) | `0` | **PASS** |
-| `run_rvfi.sh` | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification; negative control (`neg`) is caught. | 2 PASS line(s) | `0` | **PASS** |
-| `security.sh` | **Hardware Security Subsystems** | U-mode access to machine CSRs and `MRET`, Smepmp machine-mode lockdown, control-flow integrity. | 6 PASS line(s) | `0` | **PASS** |
+`sw/arch_test.S`, on the core with `SECURE=0` (checks 0 to 9 and 23) and `SECURE=1` (all):
 
----
+| Check | Rule |
+| :---: | :--- |
+| 0, 9 | Accesses to CSRs that do not exist, writes to read-only CSRs and reserved encodings trap |
+| 1, 2, 3 | `mie`, `mepc` and `mtvec` keep implemented bits only; `mcycle` is writable |
+| 4 | An instruction that traps does not count in `minstret` |
+| 5, 6 | An interrupt enabled by a CSR write or by `MRET` is taken before the next instruction |
+| 7 | A software interrupt comes before a timer interrupt |
+| 8 | `WFI` and compressed HINT encodings are legal |
+| 10, 11, 13 | A load, store or instruction over two words faults if only the second word is denied; `mtval` is that word; nothing is written |
+| 12 | An illegal load format traps as illegal, whatever its address |
+| 14 | A divide that traps does not disturb a multiply in the handler |
+| 15, 16, 17 | `pmpcfg` keeps legal values only; a locked TOR rule locks the address below it; regions 8 to 15 read zero |
+| 18, 19, 20 | In User mode: interrupts are enabled whatever `mstatus.MIE` says, `mstatus.TW` applies, counters are not readable |
+| 21 | `LR`, `SC` and the other atomics fault on a word that is denied, or read-only for those that write |
+| 22 | Misaligned atomics trap |
+| 23 | `SC` succeeds once after `LR`, and fails after a store or a trap |
 
-## 3. RISC-V ISA and Architecture Test Suites
+`sw/cfi_irq_test.S` enables control-flow integrity and checks that calls and returns in every form are
+accepted, also with nested calls and with an interrupt handler that makes calls; that a return address
+changed on the stack is caught; and that an interrupt between an indirect jump and its target does not
+hide a missing landing pad (40 different moments).
 
-The core is verified against the upstream RISC-V compliance test suites adapted for bare-metal simulation. Every executed test is required to write `1` to the `tohost` register upon successful completion without pipeline exceptions:
+## 3. RISC-V architecture tests
 
-| Suite / Category | Tests Executed | Tests Passed | Tests Failed | Tests Skipped | Pass Rate (Executed) | Overall Verdict |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Upstream `riscv-tests` Compliance** | **116** | **116** | **0** | **0** | **100.0%** | **PASS** |
+Every test compares its results with values computed by the Sail RISC-V model.
 
----
+| Group | `SECURE=1` | `SECURE=0` |
+| :--- | :---: | :---: |
+| I | 39 / 39 | 39 / 39 |
+| M, Zmmul | 12 / 12 | 12 / 12 |
+| Zaamo, Zalrsc | 11 / 11 | 11 / 11 |
+| Zca, Zcb | 37 / 37 | 37 / 37 |
+| Zba, Zbb, Zbc, Zbs | 34 / 34 | 34 / 34 |
+| Zicond | 2 / 2 | 2 / 2 |
+| Zkne | 2 / 2 | 2 / 2 |
+| Zicsr, Zicntr, Zifencei | 9 / 9 | 9 / 9 |
+| Exceptions | 8 / 8 | 7 / 7 |
+| Interrupts | 22 / 22 | 12 / 12 |
+| Machine-mode CSRs and trap return (Sm) | 29 / 29 | 29 / 29 |
+| User mode | 9 / 9 | – |
+| PMP | 61 / 61 | – |
+| **Total** | **275 / 275** | **194 / 194** |
 
-### riscv-arch-test (v2.7.4)
+## 4. Comparison with Spike
 
-Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite), run on the RTL in simulation. Suites run: I, M, C, privilege (SECURE configuration).
+Random programs run at the same time on the RTL and on Spike, the RISC-V reference simulator. After
+every instruction the bench compares the address, the register result, the memory writes and the trap
+state, including all PMP registers. The programs contain atomics, bit manipulation, AES and SHA-256
+instructions, compressed code, misaligned accesses, User mode, PMP changes, and interrupts at random moments.
 
-| Suite | Executed | Passed | Failed | Skipped |
-| :--- | :---: | :---: | :---: | :---: |
-| I | 38 | 38 | 0 | 0 |
-| M | 8 | 8 | 0 | 0 |
-| C | 27 | 27 | 0 | 0 |
-| privilege | 16 | 16 | 0 | 0 |
-| **Total** | **89** | **89** | **0** | **0** |
+| Run | Instructions | In User mode | Traps | Interrupts | Differences |
+| :--- | ---: | ---: | ---: | ---: | :---: |
+| `SECURE=1` | 2,287,482 | 70,806 | 90,249 | 192,198 | 0 |
+| `SECURE=1`, random wait states | 541,908 | 18,106 | 23,339 | 42,056 | 0 |
+| `SECURE=0` | 2,000,000 | – | 41,761 | 179,559 | 0 |
+| `SECURE=0`, random wait states | 500,000 | – | 10,374 | 40,210 | 0 |
 
-**Not run:** Zifencei (FENCE.I raises an illegal-instruction trap by design).
+The bench accepts behaviour that the specification leaves open and counts each case; the counts are in the log.
+Control-flow integrity was off in these runs, because Spike does not have it.
 
-**Not covered by this suite version:** A (atomics), B/Zb\*/Zcb and the custom extensions have no tests in riscv-arch-test v2.7.4 and are not covered by this suite version.
+## 5. Formal proof of the PMP access rules
 
-- The vendored `mist_es_core.sv` is older than the one in MIST-ES; each core was tested as vendored.
+`tests/formal/pmp_access.sh` proves with k-induction, for 8 regions and for any program, any rules, any
+`mseccfg`, any interrupts, wait states and debugger actions:
 
----
+- an access fault is reported exactly when the rules deny a word of the access, with the right cause;
+- a denied fetch, load, store or atomic makes no access on the data bus;
+- an instruction that traps writes no register, and a denied one changes no CSR.
 
-## 4. Benchmark Characterization & Measured Performance Values
+The rules in the proof are written separately from the RTL. The product of the multiplier is replaced
+by an arbitrary value, because no property depends on it.
 
-All performance numbers reported below represent **measured execution values** taken from runs on the Digilent Arty A7-100T FPGA. Workloads not implemented in the repository repertoire are explicitly marked as *Not in bare-metal test repertoire*:
+## 6. Crypto units
 
-### 1. Measured Industry Benchmarks (FPGA, Digilent Arty A7-100T)
+`tests/crypto/tb_crypto.sv` drives the register interface of every unit and compares with
+`tests/crypto/vectors.txt`, which `tests/crypto/gen.py` creates. It also checks that a unit needs the
+same number of cycles for every input.
 
-| Benchmark | Parameters | Clock | Measured Score |
-| :--- | :---: | :---: | :---: |
-| **CoreMark 1.0** | 10 iterations | 25 MHz | **1.31 CoreMark/MHz** |
-| **Dhrystone 2.1** | 1,000 runs | 25 MHz | **0.462 DMIPS/MHz** |
+| Unit | Vectors | Reference | Cycles |
+| :--- | ---: | :--- | :---: |
+| AES-128 encryption | 1,005 | FIPS 197 and SP 800-38A examples; random blocks from OpenSSL | 11 |
+| SHA-256, one block | 449 | Messages of 0 to 55 bytes, hashlib | 64 |
+| Keccak-f[1600] | 182 | Every permutation of 75 SHA3-256, SHA3-512 and SHAKE128 hashes, checked against hashlib | 24 |
+| ML-KEM butterfly | 10,184 | All 128 constants of FIPS 203, corner cases, random values | 0 |
 
-### 2. Workload Scope & Repertoire Disclosures
+Equal cycle counts say nothing about power or electromagnetic side channels; these were not measured.
 
-| Workload Domain | Candidate Benchmark | Status in Repository Repertoire | Architectural Context |
-| :--- | :--- | :---: | :--- |
-| **Memory Streaming** | STREAM (Copy, Scale, Add, Triad) | *Not in Bare-Metal Repertoire* | No standalone bare-metal memory streaming harness in repository; bus bandwidth governed by synchronous memory bus interface. |
-| **Edge Machine Learning** | MLPerf Tiny (Keyword Spotting) | *Not in Bare-Metal Repertoire* | No bare-metal neural network inference runtime packaged in repository; INT8 matrix operations execute via standard integer arithmetic / dot-product coprocessor where present. |
-| **Digital Signal Processing** | DSP (FIR Filter, IIR Biquad, Radix-2 FFT) | *Not in Bare-Metal Repertoire* | No standalone DSP testbench packaged in repo; MAC operations verified via ALU/hardware multiplier testbenches. |
-| **Cryptographic Security** | Post-Quantum Cryptography (Keccak-f[1600], Kyber NTT, AES-128, SHA-256) | **PASS** | Verified in dedicated cryptographic regression (`security.sh`: 6/6 tests PASS). |
+## 7. Upstream riscv-tests
 
----
+`rv32ui`, `rv32um`, `rv32ua`, `rv32uc`, `rv32mi`, `rv32uzba`, `rv32uzbb`, `rv32uzbc` and `rv32uzbs`: 109 / 110 pass with
+`SECURE=1`, 108 / 110 with `SECURE=0`.
 
-## 5. Per-Instruction Latencies & Pipeline Hazard Budgets
+| Test | Reason |
+| :--- | :--- |
+| `rv32mi/breakpoint` | Tests trigger registers, which this core does not have |
+| `rv32mi/pmpaddr` | Tests PMP, which `SECURE=0` does not have |
 
-| Instruction / Hazard Category | Architectural Latency Budget | Observed Execution Latency | Bypass / Resolution Mechanism | Status |
-| :--- | :--- | :--- | :--- | :---: |
-| **Integer ALU & Shifts** | `1.00 cyc` | `1.00 cyc` | Single EXEC-state ALU operation (non-pipelined FSM) | **PASS** |
-| **RAW Dependent ALU Chain** | `1.00 cyc (Bypassed)` | `1.00 cyc` | No forwarding needed: one instruction at a time, results written back before the next FETCH | **PASS** |
-| **Upper Immediate (LUI, AUIPC)** | `1.00 cyc` | `1.00 cyc` | Single EXEC-state operation | **PASS** |
-| **Conditional Branch (Fall-Through)** | `1.00 cyc` | `1.00 cyc` | Next PC computed in EXEC; no prediction or speculation | **PASS** |
-| **Conditional Branch (Taken)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | PC redirected to branch target in EXEC (no pipeline to squash) | **PASS** |
-| **Unconditional Jump (JAL, JALR)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Target computed in EXEC and PC redirected (no prediction) | **PASS** |
-| **Load Throughput (0-wait SRAM)** | `1.00 cyc` | `1.00 cyc` | Dedicated LOAD state; stalls while the memory interface reports wait | **PASS** |
-| **Load-Use Data Hazard** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | No hazard: next instruction is fetched only after the load completes (LOAD state) | **PASS** |
-| **Store Throughput** | `1.00 cyc` | `1.00 cyc` | Store issued from the EXEC state (misaligned stores take extra STORE2 beat); no store buffer | **PASS** |
-| **CSR Read / Write Access** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Direct CSR register file access in EXEC | **PASS** |
-| **Hardware Multiplier** | `1.00 - 3.00 cyc (DSP backed)` | `1.00 - 3.00 cyc` | Multi-cycle MD unit: registered 64-bit product (`*` operator) | **PASS** |
-| **Hardware Divider / Remainder** | `32 - 64 cyc` | `32 - 64 cyc` | Iterative shift-subtract divider (32 steps plus sign-fixup cycle) in the MD unit | **PASS** |
-
-### Microarchitectural Disclosures & Pipeline Hazards
-
-- **Pipeline Forwarding & Hazards:** None; the core is a non-pipelined multi-cycle FSM (`FETCH -> EXEC -> {LOAD | MD} -> FETCH`) with no forwarding, branch prediction or speculation. Misaligned accesses and compressed-instruction fetches across a word boundary take extra states (`FETCH2`, `LOAD2`, `STORE2`); atomics use `AMO_LD`/`AMO_ST`.
-- **Crypto Timing:** Every crypto block has a data-independent cycle count: AES-128 runs 11 rounds (12 cycles), SHA-256 runs 64 rounds (65 cycles), Keccak-f[1600] runs a fixed 24 rounds, and the Kyber NTT butterfly is purely combinational with no busy phase. This covers cycle-count timing only; no power or EM side-channel analysis was done.
-
----
-
-## 6. Physical FPGA Implementation & Resource Characterization (Digilent Arty A7-100T)
-
-Synthesized and characterized with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`):
-
-| Resource Metric | Hardware Allocation | Utilization Details | Fits Target |
-| :--- | :---: | :--- | :---: |
-| **Slice LUTs** | **12,664** | 12,564 Logic, 100 Memory LUTs / LUTRAM | **PASS** |
-| **Flip-Flops (Registers)** | **5,055** | Dedicated sequential registers | **PASS** |
-| **DSP Slices (DSP48E1)** | **13** | Dedicated DSP hardware multiply/accumulate blocks | **PASS** |
-| **Block RAM (BRAM)** | **5.0** | Embedded Block RAM allocation | **PASS** |
-| **Total LUT Utilization** | **20.0%** | Percentage of available Artix-7 100T resources | **PASS** |
-
----
-
-## 7. Negative Controls
-
-Negative controls confirm that the test harnesses detect bugs and faults rather than passing trivially:
-
-- **Negative Control Verification:** Corrupted `rv32ui/add` test 2 caught with tohost=5. Fault injection into NTT polynomial memory detected.
-
----
-
-## 8. Reproducibility
-
-All verification data recorded in this document is deterministically reproducible from git commit HEAD using the automated test harness:
+## 8. Reproducing the results
 
 ```bash
-./run_tests.sh
+./run_tests.sh                          # section 2, needs Icarus Verilog, Verilator and a RISC-V GCC
+tests/formal/pmp_access.sh <work dir>   # section 5, needs yosys with slang and Boolector
 ```
-Every figure above is produced by the regression scripts in this repository; failing or skipped tests are reported as such.
+
+Architecture tests and the comparison with Spike: [verif/README.md](verif/README.md).
