@@ -13,7 +13,7 @@
 
 </div>
 
-A compact **RV32IMAC** post-quantum **Root-of-Trust (RoT)** core written in SystemVerilog. Built around a deterministic multi-cycle state machine with zero pipeline or hazard overhead, it combines the fault-resistant **MIST-ES SECURE** core with an on-chip post-quantum cryptography accelerator subsystem, a hardware TRNG, a SECDED ECC-protected register file, Smepmp memory protection, and hardware Control-Flow Integrity (CFI).
+A compact **RV32IMAC** post-quantum **Root-of-Trust (RoT)** core: the **MIST-ES SECURE** core combined with cryptographic accelerators and control-flow integrity.
 
 ![diagram](diagram.svg)
 
@@ -38,21 +38,16 @@ A compact **RV32IMAC** post-quantum **Root-of-Trust (RoT)** core written in Syst
 
 ## Features
 
-- **Predictable, Zero-Hazard Execution:** Single instruction walks a short FSM (`FETCH` → `EXEC` → `{LOAD | MD | PQC}` → `FETCH`) with zero pipeline hazards and no speculative side-channels
-- **Full Standard Extension Coverage:** Complete support for `I`, `M`, `A` (atomics), `C` (16-bit compressed instructions), and `Zicsr`
-- **Post-Quantum Crypto Coprocessors:** Memory-mapped subsystem at `0x1000_0000` hosting Keccak-f[1600] (SHA-3/SHAKE), Kyber (ML-KEM) NTT butterfly arithmetic (mod 3329), AES-128, and SHA-256
-- **Hardware TRNG:** 32-bit maximal Galois LFSR (polynomial `0x8000_0057`) that advances on every read of `0x1000_0000`
-- **Dual Privilege Rings & Smepmp:** User-mode isolation with an 8-region PMP and full Smepmp rules: Machine Mode Lockdown (`MML`), Machine Mode Whitelist Policy (`MMWP`), and Rule Locking Bypass (`RLB`)
-- **ECC Register File:** SECDED (39, 32) Hamming protection against fault injection and soft radiation upsets
-- **Control-Flow Integrity:** Hardware shadow stack for call/return addresses plus forward-edge landing pad validation to thwart ROP/JOP attacks
-- **Hardware-Resolved Misalignment:** Unaligned loads and stores are handled natively in hardware as two memory beats without raising exceptions
-- **Clean Synthesizable RTL:** Pure SystemVerilog with no proprietary IP, verified across Icarus Verilog and Verilator
+- **Control-flow integrity:** the shadow stack protects return addresses, landing pads protect indirect jumps
+- **Smepmp rules:** Machine Mode Lockdown (`MML`), Machine Mode Whitelist Policy (`MMWP`), Rule Locking Bypass (`RLB`)
+- **Misaligned loads and stores** complete in hardware as two memory accesses, without a trap
+- **Plain SystemVerilog** without proprietary IP
 
 ---
 
 ## Resource Utilization
 
-Synthesized and implemented using **AMD Vivado** targeting the **Arty A7-100T** (`xc7a100tcsg324-1`) evaluation board.
+Synthesized and implemented using **AMD Vivado** for the `xc7a100tcsg324-1`.
 
 | Configuration | LUTs | BRAM | DSP |
 | :--- | :---: | :---: | :---: |
@@ -64,7 +59,7 @@ Synthesized and implemented using **AMD Vivado** targeting the **Arty A7-100T** 
 
 Measured on FPGA **Arty A7-100T**.
 
-| Benchmark | FPGA (Arty A7-100T @ 25 MHz) |
+| Benchmark | At 25 MHz |
 | :--- | :--- |
 | **CoreMark 1.0** (10 iter) | **1.31 CoreMark/MHz** |
 | **Dhrystone 2.1** (1,000 runs) | **0.462 DMIPS/MHz** |
@@ -81,29 +76,13 @@ Detailed results: **[tests.md](tests.md)**
 | **Icarus Verilog** | 12.0 or later | Core simulation (`iverilog` / `vvp`) |
 | **Python** | 3.10 or later | Test-program builders and co-simulation |
 | **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling firmware and test programs |
-| **Vivado** | 2023.2 *(optional)* | FPGA synthesis and implementation for Digilent Arty A7-100T (xc7a100tcsg324-1) |
+| **Vivado** | 2023.2 *(optional)* | FPGA builds |
 
 Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
 
 ---
 
 ## Build & Test
-
-A single top-level **Makefile** covers the most common workflows. For fine-grained control every action is also available directly through `build.sh`.
-
-### Makefile targets
-
-```bash
-make              # compile RTL + run PQC RoT smoke test
-make security     # privilege & security battery (U-mode, Smepmp, CFI)
-make upriv        # U-mode privilege boundary isolation test
-make mml          # Smepmp Machine-Mode Lockdown test
-make cfi          # Control-Flow Integrity (shadow stack + landing pad) test
-make clean        # remove simulation and build artifacts
-make help         # list all targets
-```
-
-### All `build.sh` actions
 
 ```bash
 ./build.sh sim        # PQC RoT smoke test
@@ -115,7 +94,7 @@ make help         # list all targets
 ./run_tests.sh        # full regression battery checked against tests/expected.txt
 ```
 
-For in depth results and per-test details: **[tests.md](tests.md)**.
+`make` runs the smoke test; `make help` lists the shortcuts for the other scripts.
 
 ---
 
@@ -143,10 +122,6 @@ MIST-Q maps all on-chip security peripherals into the `0x1000_0000` memory windo
 
 ```
 MIST-Q/
-├── Makefile                    top-level build & test entry point
-├── build.sh                    multi-target simulation & test driver
-├── security.sh                 privilege isolation, Smepmp & CFI runner
-├── tests.md                    comprehensive verification & test report
 ├── rtl/
 │   ├── mist_q_soc.sv           RoT SoC top-level with PQC memory map
 │   ├── mist_q_keccak32.sv      32-bit wrapper for the Keccak permutation
