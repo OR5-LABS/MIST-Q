@@ -1,17 +1,19 @@
 // ============================================================================
-// mist_es_core.sv — RV32IM, MULTI-CYCLE (non-pipelined) area-optimized core.
+// mist_es_core.sv — RV32IMACB, MULTI-CYCLE (non-pipelined) area-optimized core.
 //
-// MIST-ES is the OR5 family's tiny/area class — the archetype of
-// PicoRV32 / SERV / ARM Cortex-M0: one instruction at a time through a small
-// FSM, no pipeline, no forwarding, no hazard logic. It trades throughput for
-// minimal area and trivially-provable correctness, and reuses the family's
-// verified leaf cells (ALU, multiply/divide, register file, CSR file).
+// MIST-ES is a tiny, area-optimized core: one instruction
+// at a time through a small FSM — no pipeline, no forwarding, no hazard logic.
+// It trades throughput for minimal area and trivially-provable correctness, and
+// uses pre-verified leaf cells (ALU, multiply/divide, register file,
+// CSR file).
 //
 //   FETCH -> EXEC -> { (alu/branch/jump/store/csr/system) -> FETCH
 //                      (load)   -> LOAD -> FETCH
 //                      (muldiv) -> MD   -> FETCH }
 //
-// Verified against the same golden RV32IM ISA model as Three-SIPP-ESR.
+// This is the MIST-ES core with atomics (A), bit manipulation, AES and SHA-256
+// instructions and, with SECURE=1, control-flow integrity. MIST-Q and MIST-ESR
+// use the same file.
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
@@ -19,8 +21,8 @@ module mist_es_core
   import three_sipp_esr_pkg::*;
 #(
   parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000,
-  // SECURE=1 adds User mode + 8-region PMP (memory isolation, OpenTitan-class).
-  // Default 0 keeps the minimal PicoRV32-class footprint (byte-identical).
+  // SECURE=1 adds User mode + 8-region PMP for M/U memory isolation.
+  // Default 0 keeps the minimal machine-mode-only footprint (byte-identical).
   parameter bit SECURE = 1'b0
 )(
   input  logic              clk,
@@ -61,8 +63,8 @@ module mist_es_core
 `ifdef RISCV_FORMAL
   ,
   // RISC-V Formal Interface (riscv-formal). Sampled when rvfi_valid=1. Lets the
-  // standard riscv-formal checker prove ISA conformance — the same harness SERV
-  // and PicoRV32 use. Enabled only under -DRISCV_FORMAL (no synthesis cost).
+  // standard riscv-formal checker prove ISA conformance.
+  // Enabled only under -DRISCV_FORMAL (no synthesis cost).
   output logic              rvfi_valid,
   output logic [63:0]       rvfi_order,
   output logic [31:0]       rvfi_insn,
@@ -86,15 +88,25 @@ module mist_es_core
   output logic [XLEN-1:0]   rvfi_mem_wdata
 `endif
 );
-  typedef enum logic [3:0] { S_FETCH, S_EXEC, S_LOAD, S_MD, S_FETCH2, S_LOAD2, S_STORE2, S_HALTED,
-                             S_AMO_LD, S_AMO_ST } state_e;
-  state_e state;
+  localparam logic [3:0] S_FETCH  = 4'd0;
+  localparam logic [3:0] S_EXEC   = 4'd1;
+  localparam logic [3:0] S_LOAD   = 4'd2;
+  localparam logic [3:0] S_MD     = 4'd3;
+  localparam logic [3:0] S_FETCH2 = 4'd4;
+  localparam logic [3:0] S_LOAD2  = 4'd5;
+  localparam logic [3:0] S_STORE2 = 4'd6;
+  localparam logic [3:0] S_HALTED = 4'd7;
+  localparam logic [3:0] S_AMO_LD = 4'd8;
+  localparam logic [3:0] S_AMO_ST = 4'd9;
+  logic [3:0] state;
+
 
   // ---- debug-mode state (RISC-V external debug) ----------------------------
   logic            dbg_mode;        // 1 = halted in debug mode
   logic [XLEN-1:0] dpc;             // debug PC (0x7b1)
   logic [XLEN-1:0] dscratch0;       // 0x7b2
-  logic            dcsr_ebreakm;    // dcsr.ebreakm (0x7b0[15])
+  logic            dcsr_ebreakm;    // dcsr.ebreakm (0x7b0[15]): EBREAK in M-mode halts
+  logic            dcsr_ebreaku;    // dcsr.ebreaku (0x7b0[12]): EBREAK in U-mode halts
   logic            dcsr_step;       // dcsr.step    (0x7b0[2])
   logic [2:0]      dcsr_cause;      // dcsr.cause   (0x7b0[8:6]): 1=ebreak,3=haltreq,4=step
   logic            dbg_ar_busy;     // an Access-Register op is being serviced
@@ -141,7 +153,7 @@ module mist_es_core
   wire [XLEN-1:0]  rf_wd  = dbg_gpr_we ? dbg_ar_wdata     : wb_value;
   wire             rf_we_eff = dbg_gpr_we | rf_we;
   // SECURE builds protect the GPRs with SECDED ECC (single-error-correct,
-  // double-error-detect) — OpenTitan-class regfile hardening.
+  // double-error-detect) for register-file hardening.
   wire ecc_cerr, ecc_uerr;
   generate if (SECURE) begin : g_rf_ecc
     three_sipp_esr_regfile_ecc #(.WRITE_FIRST(0)) u_rf (
@@ -163,7 +175,7 @@ module mist_es_core
   logic d_use_pc, d_use_imm, d_reg_we, d_mem_re, d_mem_we, d_mem_unsigned;
   logic [1:0] d_mem_width;
   logic d_is_branch, d_is_jal, d_is_jalr, d_is_md, d_is_csr;
-  logic d_is_ecall, d_is_ebreak, d_is_mret, d_illegal, d_uses_rs2;
+  logic d_is_ecall, d_is_ebreak, d_is_mret, d_is_wfi, d_illegal, d_uses_rs2;
 
   three_sipp_esr_decode u_dec (
     .instr(instr), .imm_i(imm_i), .imm_s(imm_s), .imm_b(imm_b),
@@ -173,15 +185,14 @@ module mist_es_core
     .mem_re(d_mem_re), .mem_we(d_mem_we), .mem_unsigned(d_mem_unsigned),
     .mem_width(d_mem_width), .is_branch(d_is_branch), .is_jal(d_is_jal),
     .is_jalr(d_is_jalr), .is_md(d_is_md), .is_csr(d_is_csr),
-    .is_ecall(d_is_ecall), .is_ebreak(d_is_ebreak), .is_mret(d_is_mret),
+    .is_ecall(d_is_ecall), .is_ebreak(d_is_ebreak), .is_mret(d_is_mret), .is_wfi(d_is_wfi),
     .illegal(d_illegal), .uses_rs2(d_uses_rs2), .id_imm(id_imm)
   );
 
   // ---- RV32 'A' (atomics) inline decode ------------------------------------
   // AMO opcode 0101111, funct3=010 (word). funct5 = instr[31:27] selects the op;
   // funct7[1]=aq / funct7[0]=rl are memory-ordering hints — no-ops on a single
-  // hart, so they are ignored. Decoded here (not in the shared three_sipp_esr_decode)
-  // so the RV32I base decode stays byte-identical for the other cores.
+  // hart, so they are ignored. Decoded here, not in three_sipp_esr_decode.
   wire        is_amo    = (instr[6:0]==7'b0101111) && (funct3==3'b010);
   wire [4:0]  amo_f5    = instr[31:27];
   wire        is_lr     = is_amo && (amo_f5==5'b00010);   // LR.W
@@ -203,13 +214,10 @@ module mist_es_core
   logic [XLEN-1:0] resv_addr;
   wire             sc_ok = resv_valid && (resv_addr == {rdata1[XLEN-1:2],2'b00}); // SC succeeds?
 
-  // ---- RISC-V scalar-crypto (Zknh SHA-256, Zbkb, Zknd/Zkne AES) ------------
-  // Implemented INLINE as real pipeline instructions (OpenTitan / Hazard3 /
-  // PQShield class). All are combinational & single-cycle: they commit in
-  // S_EXEC exactly like an ALU op, write rd, and NEVER touch memory. Each is
-  // decoded from an encoding the shared base decoder marks illegal, so the RV32
-  // base decode stays byte-identical for every other core and MIST-ES stays
-  // 61/61 (crypto only lights up on currently-illegal opcodes).
+  // ---- scalar-crypto instructions -------------------------------------------
+  // SHA-256 (the sha256* part of Zknh), brev8, pack, packh (part of Zbkb) and AES
+  // encryption (Zkne). Single cycle, like an ALU operation. The base decoder marks
+  // these encodings as illegal.
   wire [6:0] c_op     = instr[6:0];
   wire [6:0] c_funct7 = instr[31:25];
   wire [4:0] c_rs2f   = instr[24:20];   // rs2 / unary function selector
@@ -364,23 +372,16 @@ module mist_es_core
   // crypto ops use rs2 (pack/packh/aes read rs2; sha/brev8 don't — harmless).
   wire crypto_reg_we = is_crypto;
 
-  // ==========================================================================
-  // CFI — Control-Flow Integrity (Zicfiss shadow stack + Zicfilp landing pads)
-  //   The RISC-V analog of ARM PACBTI / Intel CET. SECURE-only: on a non-secure
-  //   MIST-ES (and the shared compliance build, SECURE=0) every wire below is
-  //   tied off so behaviour is byte-identical (the generate block is empty).
-  //
-  //   Back-edge (Zicfiss): a hardware shadow stack (a protected array the ISA
-  //   load/store path cannot reach). A call (jal/jalr writing x1/x5) PUSHES the
-  //   link address; a return (jalr via x1/x5) POPS and COMPARES it against the
-  //   actual jump target — a forged return address (someone overwrote x1 in the
-  //   regfile/stack) mismatches the shadow copy and raises a CFI software-check.
-  //
-  //   Forward-edge (Zicfilp): after an indirect jump/call the target's first
-  //   instruction must be a landing pad (`lpad`). We track an Expected-Landing-
-  //   Pad (ELP) bit; if the instruction fetched with ELP set is not an lpad,
-  //   raise a CFI fault. Direct branches/jal need no lpad.
-  // --------------------------------------------------------------------------
+  // ---- CFI: control-flow integrity (SECURE=1) -------------------------------
+  // Custom, in the spirit of Zicfiss and Zicfilp but not those extensions. Software
+  // enables the checks with mseccfg bit 10 (CFIE, sticky).
+  //   Return addresses: a call (jal/jalr that writes x1 or x5) pushes the link
+  //   address on a hardware shadow stack that no load or store can reach; a return
+  //   (jalr from x1 or x5) pops it and faults if the jump goes anywhere else.
+  //   Indirect jumps: the target of any other jalr must be a landing pad, `lpad`
+  //   (auipc x0). ELP is set until the target instruction has been checked.
+  // A violation raises cause 18 (software check) with mtval 2 (return address) or
+  // 1 (missing landing pad).
   // A link register per the psABI: x1 (ra) or x5 (t0).
   wire rd_is_link  = (rd  == 5'd1) || (rd  == 5'd5);
   wire rs1_is_link = (rs1 == 5'd1) || (rs1 == 5'd5);
@@ -396,11 +397,13 @@ module mist_es_core
   // non-CFI core; here it also clears the pending-landing-pad expectation.
   wire is_lpad = (instr[6:0] == OP_AUIPC) && (rd == 5'd0);
 
-  // Shadow-stack depth (words). 64 return-addresses is ample for directed tests.
+  // Shadow-stack depth. With more nested calls the older returns can no longer be
+  // matched: software that enables CFIE must stay within this depth.
   localparam int SSTK_DEPTH = 64;
   localparam int SSPTRW     = $clog2(SSTK_DEPTH);
   // CFI faults (raised in S_EXEC, folded into the trap path). Software-check
   // exception, RISC-V cause 18 (Zicfiss/Zicfilp), with mtval sub-code in ex_tval.
+  wire             cfi_wait;       // the next instruction must be a landing pad: no interrupt before it
   localparam logic [4:0] CAUSE_SWCHECK  = 5'd18;  // RISC-V software-check exception
   wire             cfie_w;        // mseccfg.CFIE: CFI checks enabled by software
   logic            cfi_bad_ret;    // return address != shadow-stack top  (back-edge)
@@ -418,16 +421,13 @@ module mist_es_core
 
     // Back-edge check: a committing return must match the shadow-stack top.
     // jalr_t is the actual (possibly forged) target computed from the regfile.
-    // Both checks only fault once software has set mseccfg.CFIE: unconditional
-    // enforcement would reject conformant RV32I code (any indirect call whose
-    // target is not an lpad, e.g. a C function pointer or the official
-    // riscv-tests' `jr t5` trap dispatch). The shadow stack and ELP are tracked
-    // whether or not CFIE is set, so enabling it mid-program starts from a
-    // consistent state.
+    // The checks fault only after software has set CFIE: ordinary code has no landing
+    // pads. The stack and ELP are tracked always, so CFIE can be set at any time.
     assign ss_underflow = cfi_is_ret && (ssp == 0);
     assign cfi_bad_ret  = cfie_w && cfi_is_ret && (ss_underflow || (jalr_t != ss_top));
     // Forward-edge check: if a landing pad is expected, this instruction is it.
     assign cfi_bad_lpad = cfie_w && elp && !is_lpad;
+    assign cfi_wait     = cfie_w && elp;
 
     // Shadow-stack + ELP update. cfi_commit / cfi_trap_taken are plain wires
     // asserted below (module-level, order-independent).
@@ -435,11 +435,9 @@ module mist_es_core
       if (rst) begin
         ssp <= '0; elp <= 1'b0;
       end else if (cfi_trap_taken) begin
-        // Taking any trap (incl. the CFI fault itself) or interrupt clears the
-        // active landing-pad expectation — the handler's first instruction is a
-        // vector entry, not an indirect target, so it must NOT require an lpad.
-        // (Real Zicfilp saves ELP to mstatus.MPELP; this directed core clears it,
-        // which is correct because our resume points are never indirect targets.)
+        // The first instruction of a handler is not the target of an indirect jump.
+        // Interrupts wait until the target has been checked (take_irq), so a trap
+        // never hides a missing landing pad, except a fetch fault at the target itself.
         elp <= 1'b0;
       end else if (cfi_commit) begin
         // forward-edge: entering an indirect target arms the landing-pad check;
@@ -459,6 +457,7 @@ module mist_es_core
     assign cfi_bad_ret  = 1'b0;
     assign cfi_bad_lpad = 1'b0;
     assign ss_underflow = 1'b0;
+    assign cfi_wait     = 1'b0;
   end endgenerate
 
   // A CFI violation is a synchronous fault detected in S_EXEC.
@@ -473,10 +472,11 @@ module mist_es_core
   logic br_taken;
   three_sipp_esr_branch u_br (.br_op(d_br_op), .a(rdata1), .b(rdata2), .taken(br_taken));
 
-  // multiply/divide
+  // multiply/divide; an instruction that traps does not start it
+  wire ex_trap;
   logic md_busy, md_done; logic [XLEN-1:0] md_result;
   three_sipp_esr_muldiv u_md (
-    .clk(clk), .rst(rst), .start(state==S_EXEC && d_is_md),
+    .clk(clk), .rst(rst), .start(state==S_EXEC && d_is_md && !ex_trap),
     .op(d_md_op), .a(rdata1), .b(rdata2),
     .busy(md_busy), .done(md_done), .result(md_result)
   );
@@ -495,105 +495,133 @@ module mist_es_core
   wire csr_do_write = d_is_csr &&
        !((csr_fn != 2'b01) && (csr_imm_mode ? (rs1==5'd0) : (rs1==5'd0)));
 
-  // EBREAK enters debug mode instead of trapping when dcsr.ebreakm is set.
-  wire ebreak_to_debug = (state==S_EXEC) && d_is_ebreak && dcsr_ebreakm && !dbg_mode;
-
   // ---- privilege + PMP (security: M/U memory isolation) --------------------
   // Only elaborated when SECURE=1 (else zero-cost: priv stays M, no PMP logic).
   localparam int NPMP = 8;
   wire [1:0]   cur_priv;
-  wire         fetch_m, data_m, mmwp_w, mml_w;
+  wire         fetch_m, data_m, mmwp_w, mml_w, tw_w;
   wire [127:0] pmpcfg_w;
   wire [511:0] pmpaddr_w;
-  wire acc_fetch_fault, acc_load_fault, acc_store_fault;
-  generate if (SECURE) begin : g_pmp
-    wire pmp_fetch_fault, pmp_data_fault;
-    three_sipp_esr_pmp #(.NPMP(NPMP)) u_pmp_if (    // instruction-fetch check
-      .cfg(pmpcfg_w[8*NPMP-1:0]), .addrreg(pmpaddr_w[32*NPMP-1:0]),
-      .addr(pc), .priv_m(fetch_m), .mmwp(mmwp_w), .mml(mml_w), .do_r(1'b0), .do_w(1'b0), .do_x(1'b1),
-      .fault(pmp_fetch_fault)
-    );
-    three_sipp_esr_pmp #(.NPMP(NPMP)) u_pmp_ls (    // load/store check
-      .cfg(pmpcfg_w[8*NPMP-1:0]), .addrreg(pmpaddr_w[32*NPMP-1:0]),
-      .addr(alu_y), .priv_m(data_m), .mmwp(mmwp_w), .mml(mml_w), .do_r(d_mem_re), .do_w(d_mem_we), .do_x(1'b0),
-      .fault(pmp_data_fault)
-    );
-    assign acc_fetch_fault = (state==S_EXEC) && pmp_fetch_fault;
-    assign acc_load_fault  = (state==S_EXEC) && d_mem_re && pmp_data_fault;
-    assign acc_store_fault = (state==S_EXEC) && d_mem_we && pmp_data_fault;
-  end else begin : g_nopmp
-    assign acc_fetch_fault = 1'b0;
-    assign acc_load_fault  = 1'b0;
-    assign acc_store_fault = 1'b0;
-  end endgenerate
-  wire acc_fault = acc_fetch_fault | acc_load_fault | acc_store_fault;
 
-  // a valid AMO or crypto op decodes illegal in the shared base decoder — the
-  // instruction is legal on MIST-ES, so suppress the base decoder's illegal here.
-  // SECURE: in U-mode, a CSR whose privilege field (addr[9:8]) is not User, and
-  // MRET, are illegal instructions. Debug-mode CSR access is unaffected.
-  wire priv_fault  = SECURE && (cur_priv == 2'b00) &&
-                     ((d_is_csr && (sys_imm12[9:8] != 2'b00)) || d_is_mret);
-  // Writing a read-only CSR (address bits [11:10] == 11) is an illegal
-  // instruction in every privilege mode. csr_do_write is already "this CSR op
-  // really writes" (a csrrs/csrrc with rs1/uimm = 0 only reads).
-  wire csr_ro_fault = d_is_csr && csr_do_write && (sys_imm12[11:10] == 2'b11);
-  wire illegal_eff = (d_illegal && !amo_valid && !is_crypto) || priv_fault || csr_ro_fault;
-  // trap (priv-aware ecall cause; PMP access faults 1/5/7; CFI software-check 18)
-  // CFI faults take priority so a forged return / missing landing pad is reported
-  // as a software-check, never masked by the illegal-instruction path.
-  wire ex_trap = (state==S_EXEC) &&
-                 (cfi_fault | illegal_eff | d_is_ecall | (d_is_ebreak & ~dcsr_ebreakm) | acc_fault);
-  wire [4:0] ex_cause = acc_fetch_fault  ? 5'd1 :                         // instr access (outranks CFI)
-                        cfi_fault        ? CAUSE_SWCHECK :               // CFI (software check, 18)
-                        illegal_eff      ? {1'b0, CAUSE_ILLEGAL} :
+  wire [1:0] aoff = alu_y[1:0];
+  // a misaligned access crosses a word boundary: word at off!=0, or half at off=3
+  wire mis = (d_mem_width==2'd2 && aoff!=2'b00) || (d_mem_width==2'd1 && aoff==2'b11);
+  wire [XLEN-1:0] data_word2 = {alu_y[XLEN-1:2], 2'b00} + 32'd4;   // its second word
+  // what the PMP judges: loads, stores and atomics. LR reads, SC writes (also when it
+  // fails), the other atomics do both.
+  wire            ls_re   = d_mem_re || (amo_valid && !is_sc);
+  wire            ls_we   = d_mem_we || (amo_valid && !is_lr);
+  wire [XLEN-1:0] ls_addr = amo_valid ? rdata1 : alu_y;
+  wire            amo_mis = amo_valid && (rdata1[1:0] != 2'b00);     // atomics must be aligned
+
+  // The PMP judges every word that is accessed. Checker A sees the fetch address in
+  // S_FETCH / S_FETCH2 and the second word of a misaligned load or store in S_EXEC;
+  // checker B sees the load/store address. A fetch fault is kept until S_EXEC.
+  wire             if_fault_now;             // the word being fetched is denied
+  logic            if_fault;                 // the instruction in S_EXEC could not be fetched
+  logic [XLEN-1:0] if_tval;                  // address of the denied part
+  wire             data_fault1, data_fault2;
+  generate if (SECURE) begin : g_pmp
+    wire fa;
+    wire in_exec = (state==S_EXEC);
+    three_sipp_esr_pmp #(.NPMP(NPMP)) u_pmp_a (
+      .cfg(pmpcfg_w[8*NPMP-1:0]), .addrreg(pmpaddr_w[32*NPMP-1:0]),
+      .addr(in_exec ? data_word2 : imem_addr), .priv_m(in_exec ? data_m : fetch_m),
+      .mmwp(mmwp_w), .mml(mml_w), .do_r(in_exec && ls_re), .do_w(in_exec && ls_we), .do_x(!in_exec),
+      .fault(fa)
+    );
+    three_sipp_esr_pmp #(.NPMP(NPMP)) u_pmp_b (
+      .cfg(pmpcfg_w[8*NPMP-1:0]), .addrreg(pmpaddr_w[32*NPMP-1:0]),
+      .addr(ls_addr), .priv_m(data_m), .mmwp(mmwp_w), .mml(mml_w), .do_r(ls_re), .do_w(ls_we), .do_x(1'b0),
+      .fault(data_fault1)
+    );
+    assign if_fault_now = !in_exec && fa;
+    assign data_fault2  = in_exec && mis && !amo_valid && fa;
+  end else begin : g_nopmp
+    assign if_fault_now = 1'b0;
+    assign data_fault1  = 1'b0;
+    assign data_fault2  = 1'b0;
+  end endgenerate
+  wire data_fault = (ls_re | ls_we) && (data_fault1 | data_fault2);
+
+  // EBREAK enters debug mode instead of trapping when dcsr.ebreakm (ebreaku) is set.
+  wire ebreak_halts    = (cur_priv == 2'b11) ? dcsr_ebreakm : dcsr_ebreaku;
+  wire ebreak_to_debug = (state==S_EXEC) && d_is_ebreak && !if_fault && !cfi_fault && ebreak_halts && !dbg_mode;
+
+  // SECURE: in U-mode, a CSR whose privilege field (addr[9:8]) is not User, the
+  // counters (mcounteren is zero), MRET, and WFI with mstatus.TW=1 are illegal.
+  // Debug-mode CSR access is unaffected.
+  wire priv_u      = SECURE && (cur_priv == 2'b00);
+  wire priv_fault  = priv_u && ((d_is_csr && (sys_imm12[9:8] != 2'b00 || sys_imm12[11:10] == 2'b11)) ||
+                                d_is_mret || (d_is_wfi && tw_w));
+  // CSRs that exist; access to any other one is an illegal instruction
+  function automatic logic csr_exists(input logic [11:0] a);
+    casez (a)      // first match wins
+      12'h300, 12'h301, 12'h304, 12'h305, 12'h310, 12'h320,        // mstatus misa mie mtvec mstatush mcountinhibit
+      12'h340, 12'h341, 12'h342, 12'h343, 12'h344,                 // mscratch mepc mcause mtval mip
+      12'hB00, 12'hB02, 12'hB80, 12'hB82,                          // mcycle(h) minstret(h)
+      12'hC00, 12'hC02, 12'hC80, 12'hC82,                          // cycle(h) instret(h)
+      12'hF11, 12'hF12, 12'hF13, 12'hF14, 12'hF15: csr_exists = 1'b1;   // identification
+      12'b1011_?00?_????, 12'b0011_001?_????: csr_exists = (a[4:0] >= 5'd3);   // mhpmcounter(h), mhpmevent 3..31: zero
+      12'h306, 12'h30A, 12'h31A, 12'h747, 12'h757,                 // mcounteren menvcfg(h) mseccfg(h)
+      12'h3A0, 12'h3A1, 12'h3A2, 12'h3A3, 12'h3B?: csr_exists = SECURE;   // pmpcfg0..3 pmpaddr0..15
+      default: csr_exists = 1'b0;
+    endcase
+  endfunction
+  // Writing a read-only CSR (addr[11:10] == 11) is an illegal instruction.
+  wire csr_fault   = d_is_csr && (!csr_exists(sys_imm12) || (csr_do_write && (sys_imm12[11:10] == 2'b11)));
+  // atomics and crypto instructions are decoded above, not in the base decoder
+  wire illegal_any = (d_illegal && !amo_valid && !is_crypto) | priv_fault | csr_fault;
+
+  // Synchronous trap, taken in S_EXEC before any memory access. Priority: fetch
+  // access fault, CFI violation, illegal instruction / ECALL / EBREAK, misaligned
+  // atomic, load or store access fault.
+  assign ex_trap = (state==S_EXEC) &&
+                 (if_fault | cfi_fault | illegal_any | amo_mis | d_is_ecall | (d_is_ebreak & ~ebreak_halts) | data_fault);
+  wire [4:0] ex_cause = if_fault         ? 5'd1 :                         // instr access
+                        cfi_fault        ? CAUSE_SWCHECK :
+                        illegal_any      ? {1'b0, CAUSE_ILLEGAL} :
                         d_is_ecall       ? (cur_priv==2'b00 ? 5'd8 : {1'b0, CAUSE_ECALL_M}) :
                         d_is_ebreak      ? {1'b0, CAUSE_BREAKPOINT} :
-                        acc_load_fault   ? 5'd5 :                         // load access
-                        acc_store_fault  ? 5'd7 : {1'b0, CAUSE_ILLEGAL};  // store access
-  // CFI mtval sub-code: 2 = forged/underflow return (back-edge),
-  //                     1 = missing landing pad     (forward-edge).
-  wire [XLEN-1:0] ex_tval = acc_fetch_fault               ? pc :
-                            cfi_bad_ret                   ? 32'd2 :
-                            cfi_bad_lpad                  ? 32'd1 :
-                            (acc_load_fault|acc_store_fault) ? alu_y :
-                            illegal_eff                     ? instr :
-                            (d_is_ebreak & ~d_is_ecall)     ? pc : 32'b0;  // breakpoint: mtval = EBREAK address
+                        amo_mis          ? (is_lr ? 5'd4 : 5'd6) :        // misaligned load, store/AMO
+                        !ls_we           ? 5'd5 : 5'd7;                   // load, store/AMO access
+  wire [XLEN-1:0] ex_tval = if_fault     ? if_tval :
+                            cfi_bad_ret  ? 32'd2 :
+                            cfi_bad_lpad ? 32'd1 :
+                            illegal_any  ? instr :
+                            d_is_ecall   ? 32'b0 :
+                            d_is_ebreak  ? pc :                           // breakpoint: address of the EBREAK
+                            (amo_mis | data_fault1) ? ls_addr : data_word2;   // the denied part of the access
   logic [XLEN-1:0] mtvec_w, mepc_w;
-  logic [XLEN-1:0] seq_next;          // next PC ignoring interrupts (set below)
+  logic [XLEN-1:0] next_pc;           // PC after the instruction (set below)
   wire             irq_req;
   wire [3:0]       irq_cause;
 
-  // An AMO that touches memory (LR, SC-success, AMO<op>) leaves S_EXEC to run its
-  // read-modify-write beats; only an SC that fails its reservation commits in
-  // S_EXEC (no memory access). amo_mem_ex = a memory-accessing AMO in S_EXEC.
-  wire amo_mem_ex = (state==S_EXEC) && amo_valid && !ex_trap &&
-                    (is_lr || is_amo_rmw || (is_sc && sc_ok));
+  // LR, SC with a valid reservation and the other atomics access memory after S_EXEC;
+  // an SC without one finishes in S_EXEC.
+  wire amo_mem_ex = (state==S_EXEC) && amo_valid && !ex_trap && !(is_sc && !sc_ok);
 
-  // commit = the cycle an instruction finishes (misaligned mem takes a 2nd beat).
-  // Memory commits are gated on !mem_stall so a not-ready bus never double-commits.
-  wire commit = (state==S_EXEC && !d_mem_re && !d_is_md && !(d_mem_we && mis)
-                                && !(d_mem_we && mem_stall) && !ebreak_to_debug
-                                && !amo_mem_ex) ||
+  // commit = the cycle an instruction finishes, also when it traps (misaligned
+  // memory accesses take a 2nd beat). Memory commits are gated on !mem_stall so a
+  // not-ready bus never double-commits.
+  wire commit = (state==S_EXEC && (ex_trap || (!d_mem_re && !d_is_md && !(d_mem_we && mis)
+                                && !(d_mem_we && mem_stall) && !ebreak_to_debug && !amo_mem_ex))) ||
                 (state==S_LOAD && !mis && !mem_stall) ||
                 (state==S_LOAD2 && !mem_stall) ||
                 (state==S_STORE2 && !mem_stall) ||
-                (state==S_AMO_LD && is_lr && !mem_stall) ||   // LR.W: load-only
-                (state==S_AMO_ST && !mem_stall) ||            // SC-ok / AMO<op>
+                (state==S_AMO_LD && is_lr && !mem_stall) ||
+                (state==S_AMO_ST && !mem_stall) ||
                 (state==S_MD && md_done);
 
-  // Take an interrupt at an instruction boundary: only when this instruction
-  // commits with no synchronous trap, and isn't an MRET/CSR op (so we never
-  // collide with the CSR file's mret/csr-write paths). mepc = where we'd resume.
-  wire take_irq = commit && irq_req && !ex_trap && !d_is_mret && !d_is_csr;
+  // An interrupt is taken in S_FETCH, instead of the instruction at PC. All effects
+  // of the previous instruction, a CSR write or MRET included, are visible there, so
+  // an interrupt that it enables is taken at once. None is taken during a single step.
+  wire step_done = step_pending && step_seen;
+  wire take_irq  = (state==S_FETCH) && !mem_stall && irq_req && !step_pending && !dbg_haltreq && !cfi_wait;
 
-  // CFI shadow-stack / ELP updates only on a cleanly-retiring instruction: not on
-  // a trap (incl. the CFI fault itself) and not when an interrupt is diverting.
-  // Used by the SECURE g_cfi block above (module-level wire, order-independent).
-  wire cfi_commit = commit && !ex_trap && !take_irq;
-  // A trap or interrupt is being taken this cycle -> vector to mtvec; the CFI
-  // block clears the pending landing-pad expectation on this edge.
-  wire cfi_trap_taken = (commit && ex_trap) || take_irq;
+  // the shadow stack and ELP change only when an instruction completes without a trap
+  wire cfi_commit     = commit && !ex_trap;
+  wire cfi_trap_taken = ex_trap || take_irq;
 
   // debug CSR access (Access Register, abstract): dpc/dcsr/dscratch0 are local;
   // every other CSR is serviced by the shared CSR file with csr_addr stolen.
@@ -603,30 +631,28 @@ module mist_es_core
   wire        csr_we_eff    = dbg_mode ? dbg_csr_we   : (commit && csr_do_write && !ex_trap);
   wire [XLEN-1:0] csr_wdata_eff = dbg_mode ? dbg_ar_wdata : csr_wval;
 
-  three_sipp_esr_csr #(.MISA_VAL((32'b01<<30)|(1<<8)|(1<<12)|(1<<2)|(1<<1)|(1<<0)),  // RV32IMAC + Zbb (B)
-                .U_MODE(SECURE), .PMP_REGIONS(SECURE ? NPMP : 0)) u_csr (  // secure opt
+  three_sipp_esr_csr #(.MISA_VAL((32'b01<<30)|(1<<8)|(1<<12)|(1<<2)|(1<<1)|(1<<0)),  // RV32IMACB
+                .U_MODE(SECURE), .TW_BIT(SECURE), .PMP_REGIONS(SECURE ? NPMP : 0)) u_csr (
     .clk(clk), .rst(rst),
     .csr_addr(csr_addr_eff), .csr_rdata(csr_rdata),
     .csr_we(csr_we_eff), .csr_wdata(csr_wdata_eff),
-    .priv_o(cur_priv), .fetch_m_o(fetch_m), .data_m_o(data_m), .mmwp_o(mmwp_w), .mml_o(mml_w),
-    .cfie_o(cfie_w),
+    .priv_o(cur_priv), .fetch_m_o(fetch_m), .data_m_o(data_m), .mmwp_o(mmwp_w), .mml_o(mml_w), .tw_o(tw_w), .cfie_o(cfie_w),
     .pmpcfg_o(pmpcfg_w), .pmpaddr_o(pmpaddr_w),
-    // Traps are taken in EXEC; gating on `commit` missed faulting loads.
-    .trap_set(((state==S_EXEC) && ex_trap) || take_irq),
-    .trap_cause(ex_trap ? ex_cause : {1'b0, irq_cause}),
+    .trap_set(ex_trap || take_irq),           // S_EXEC, S_FETCH: never together
+    .trap_cause(take_irq ? {1'b0, irq_cause} : ex_cause),
     .trap_interrupt(take_irq),
-    .trap_epc(ex_trap ? pc : seq_next),
-    .trap_tval(ex_tval),                      // mtval = faulting instr / address
+    .trap_epc(pc),
+    .trap_tval(take_irq ? 32'b0 : ex_tval),
     .irq_timer(irq_timer), .irq_soft(irq_soft), .irq_ext(irq_ext),
-    .mret(commit && d_is_mret && !ex_trap), .retire(commit),
+    .mret(commit && d_is_mret && !ex_trap), .retire(commit && !ex_trap),
     .mtvec_o(mtvec_w), .mepc_o(mepc_w),
     .irq_req(irq_req), .irq_cause(irq_cause)
   );
 
   // ---- debug Access-Register read data + dcsr ------------------------------
-  // dcsr: xdebugver=4, ebreakm, cause[8:6], step, prv=M(3)
-  wire [XLEN-1:0] dcsr_val = {4'd4, 12'd0, dcsr_ebreakm, 6'd0,
-                              dcsr_cause, 3'd0, dcsr_step, 2'b11};
+  // dcsr: xdebugver=4, ebreakm, ebreaku, cause[8:6], step, prv (read-only)
+  wire [XLEN-1:0] dcsr_val = {4'd4, 12'd0, dcsr_ebreakm, 2'd0, dcsr_ebreaku, 3'd0,
+                              dcsr_cause, 3'd0, dcsr_step, cur_priv};
   assign dbg_ar_rdata = !dbg_ar_csr              ? rdata1     :  // GPR (ra1 = regno)
                         (dbg_ar_regno==12'h7b0)  ? dcsr_val   :
                         (dbg_ar_regno==12'h7b1)  ? dpc        :
@@ -654,36 +680,29 @@ module mist_es_core
   end
 
   // ---- memory ports (unified shift path; misaligned = two beats) -----------
-  wire [1:0] aoff = alu_y[1:0];
-  // a misaligned access crosses a word boundary: word at off!=0, or half at off=3
-  wire mis = (d_mem_width==2'd2 && aoff!=2'b00) || (d_mem_width==2'd1 && aoff==2'b11);
   wire is_load_ex  = (state==S_EXEC) && d_mem_re && !ex_trap;
   wire is_store_ex = (state==S_EXEC) && d_mem_we && !ex_trap;
   logic [31:0] ld_w0;                       // first word captured for a misaligned load
 
-  // AMO (LR/SC/AMO<op>) address a full aligned word at rs1.
   wire amo_mem = (state==S_AMO_LD) || (state==S_AMO_ST);
   assign dmem_addr = amo_mem ? {rdata1[XLEN-1:2],2'b00} :
                      (state==S_LOAD2 || state==S_STORE2)
-                       ? ({alu_y[XLEN-1:2],2'b00} + 32'd4) : {alu_y[XLEN-1:2],2'b00};
+                       ? data_word2 : {alu_y[XLEN-1:2],2'b00};
   assign dmem_re   = (state==S_LOAD) || (state==S_LOAD2) || (state==S_AMO_LD);
   assign dmem_we   = is_store_ex || (state==S_STORE2) || (state==S_AMO_ST);
   // a memory transaction is in progress (for an external bus to act on)
   assign mem_req   = (state==S_FETCH) || (state==S_FETCH2) ||
                      (state==S_LOAD)  || (state==S_LOAD2)  ||
-                     (state==S_STORE2) || (state==S_AMO_LD) || (state==S_AMO_ST) ||
-                     is_store_ex;
+                     (state==S_STORE2) || amo_mem || is_store_ex;
 
   // store value placed at the byte offset within an 8-byte window
   wire [31:0] st_val = (d_mem_width==2'd0) ? {24'b0, rdata2[7:0]} :
                        (d_mem_width==2'd1) ? {16'b0, rdata2[15:0]} : rdata2;
   wire [63:0] st_sh  = {32'b0, st_val} << {aoff, 3'b000};      // << aoff*8
   wire [7:0]  be8    = (((d_mem_width==2'd0)?8'h01:(d_mem_width==2'd1)?8'h03:8'h0F)) << aoff;
-  // SC.W stores rs2; AMO<op> stores the computed result; both are aligned words.
-  wire [31:0] amo_wdata = is_sc ? rdata2 : amo_res;
   assign dmem_be     = (state==S_AMO_ST) ? 4'b1111 :
                        (state==S_STORE2) ? be8[7:4] : (is_store_ex ? be8[3:0] : 4'b0000);
-  assign dmem_wdata  = (state==S_AMO_ST) ? amo_wdata :
+  assign dmem_wdata  = (state==S_AMO_ST) ? (is_sc ? rdata2 : amo_res) :
                        (state==S_STORE2) ? st_sh[63:32] : st_sh[31:0];
 
   // load assembly: {word1,word0} >> aoff*8, then width-extract
@@ -696,13 +715,12 @@ module mist_es_core
 
   // ---- writeback value -----------------------------------------------------
   always_comb begin
-    if      (state==S_AMO_LD)             wb_value = dmem_rdata;   // LR.W: loaded word
-    else if (state==S_AMO_ST)             wb_value = is_sc ? 32'd0 // SC success -> 0
-                                                           : amo_t; // AMO<op> -> original
-    else if (state==S_EXEC && is_sc)      wb_value = 32'd1;        // SC fail -> 1
+    if      (state==S_AMO_LD)        wb_value = dmem_rdata;            // LR
+    else if (state==S_AMO_ST)        wb_value = is_sc ? 32'd0 : amo_t; // SC succeeded; old value
+    else if (state==S_EXEC && is_sc) wb_value = 32'd1;                 // SC failed
     else if (state==S_LOAD || state==S_LOAD2) wb_value = load_data;
     else if (state==S_MD)   wb_value = md_result;
-    else if (is_crypto)     wb_value = crypto_y;   // Zknh/Zbkb/Zknd-Zkne result
+    else if (is_crypto)     wb_value = crypto_y;
     else unique case (d_wb_sel)
       WB_PC4 : wb_value = pc + {29'd0, instr_len};   // link = PC + (2 or 4)
       WB_CSR : wb_value = csr_rdata;
@@ -711,27 +729,18 @@ module mist_es_core
     endcase
   end
 
-  // AMO/LR/SC and scalar-crypto write rd (base decode gives d_reg_we=0/illegal
-  // for these opcodes, so add their write-enables explicitly).
-  wire reg_we_eff = d_reg_we || amo_reg_we || crypto_reg_we;
-  assign rf_we = commit && reg_we_eff && !ex_trap && (rd != 5'd0);
+  assign rf_we = commit && (d_reg_we || amo_reg_we || crypto_reg_we) && !ex_trap && (rd != 5'd0);
 
   // ---- next PC -------------------------------------------------------------
   wire [XLEN-1:0] jalr_t = (rdata1 + id_imm) & ~32'd1;
   always_comb begin
-    seq_next = pc + {29'd0, instr_len};
-    // A trap is taken in EXEC even for loads (which commit later in S_LOAD);
-    // without this a faulting load was skipped instead of trapping.
-    if (commit || ((state==S_EXEC) && ex_trap)) begin
-      if      (ex_trap)                       seq_next = mtvec_w;
-      else if (d_is_mret)                     seq_next = mepc_w;
-      else if (d_is_jal)                      seq_next = pc + id_imm;
-      else if (d_is_jalr)                     seq_next = jalr_t;
-      else if (d_is_branch && br_taken)       seq_next = pc + id_imm;
-    end
+    if      (ex_trap)                 next_pc = mtvec_w;
+    else if (d_is_mret)               next_pc = mepc_w;
+    else if (d_is_jal)                next_pc = pc + id_imm;
+    else if (d_is_jalr)               next_pc = jalr_t;
+    else if (d_is_branch && br_taken) next_pc = pc + id_imm;
+    else                              next_pc = pc + {29'd0, instr_len};
   end
-  // an accepted interrupt diverts to the trap vector; mepc was saved as seq_next
-  wire [XLEN-1:0] next_pc = take_irq ? mtvec_w : seq_next;
 
   // ---- FSM -----------------------------------------------------------------
   always_ff @(posedge clk) begin
@@ -741,11 +750,12 @@ module mist_es_core
       instr <= 32'h0000_0013;
       instr_len <= 3'd4;
       lo16  <= 16'h0;
+      if_fault <= 1'b0; if_tval <= '0;
+      resv_valid <= 1'b0; resv_addr <= '0; amo_t <= '0;
       dbg_mode <= 1'b0; dpc <= '0; dscratch0 <= '0;
-      dcsr_ebreakm <= 1'b0; dcsr_step <= 1'b0; dcsr_cause <= 3'd0;
+      dcsr_ebreakm <= 1'b0; dcsr_ebreaku <= 1'b0; dcsr_step <= 1'b0; dcsr_cause <= 3'd0;
       dbg_ar_busy <= 1'b0; dbg_ar_done <= 1'b0;
       step_pending <= 1'b0; step_seen <= 1'b0;
-      resv_valid <= 1'b0; resv_addr <= '0; amo_t <= '0;
     end else begin
       // ---- debug Access-Register servicing (while halted) ------------------
       dbg_ar_done <= 1'b0;
@@ -753,23 +763,35 @@ module mist_es_core
         dbg_ar_busy <= 1'b1;
         dbg_ar_done <= 1'b1;
         if (dbg_ar_write && dbg_ar_csr) unique case (dbg_ar_regno)
-          12'h7b0: begin dcsr_ebreakm <= dbg_ar_wdata[15]; dcsr_step <= dbg_ar_wdata[2]; end
-          12'h7b1: dpc       <= dbg_ar_wdata;
+          12'h7b0: begin dcsr_ebreakm <= dbg_ar_wdata[15]; dcsr_ebreaku <= SECURE && dbg_ar_wdata[12]; dcsr_step <= dbg_ar_wdata[2]; end
+          12'h7b1: dpc       <= {dbg_ar_wdata[XLEN-1:1], 1'b0};
           12'h7b2: dscratch0 <= dbg_ar_wdata;
           default: ;
         endcase
       end
       if (!dbg_ar_valid) dbg_ar_busy <= 1'b0;
-      // record that the single stepped instruction has retired
+      // record that the single stepped instruction has finished or trapped
       if (commit && !dbg_mode && step_pending) step_seen <= 1'b1;
+      if (commit) if_fault <= 1'b0;
+      // LR sets the reservation; any store, atomic, trap or interrupt clears it
+      if (state==S_AMO_LD && is_lr && !mem_stall) begin
+        resv_valid <= 1'b1; resv_addr <= {rdata1[XLEN-1:2], 2'b00};
+      end else if (ex_trap || take_irq || (dmem_we && !mem_stall) || (commit && is_sc)) resv_valid <= 1'b0;
 
       unique case (state)
         S_FETCH: if (!mem_stall) begin       // wait for the fetch to be ready
           if (dbg_haltreq && !dbg_mode) begin           // external halt request
             dpc <= pc; dcsr_cause <= 3'd3; dbg_mode <= 1'b1; state <= S_HALTED;
-          end else if (step_pending && step_seen) begin // single-step complete
+          end else if (step_done) begin                 // single-step complete
             dpc <= pc; dcsr_cause <= 3'd4; dbg_mode <= 1'b1; state <= S_HALTED;
             step_pending <= 1'b0; step_seen <= 1'b0;
+          end else if (take_irq) begin                  // fetch the handler next
+            pc <= mtvec_w;
+          end else if (if_fault_now) begin              // the fetched word is not used
+            if_fault  <= 1'b1; if_tval <= pc;
+            instr     <= 32'h0000_0013;
+            instr_len <= 3'd4;
+            state     <= S_EXEC;
           end else if (c_is_comp) begin
             instr     <= c_illegal ? 32'h0000_0000 : c_instr32;  // 0 => illegal
             instr_len <= 3'd2;
@@ -784,7 +806,8 @@ module mist_es_core
           end
         end
         S_FETCH2: if (!mem_stall) begin
-          instr     <= {imem_rdata[15:0], lo16};
+          instr     <= if_fault_now ? 32'h0000_0013 : {imem_rdata[15:0], lo16};
+          if_fault  <= if_fault_now; if_tval <= imem_addr;
           instr_len <= 3'd4;
           state     <= S_EXEC;
         end
@@ -792,52 +815,29 @@ module mist_es_core
           if      (ebreak_to_debug) begin       // EBREAK with dcsr.ebreakm
             dpc <= pc; dcsr_cause <= 3'd1; dbg_mode <= 1'b1; state <= S_HALTED;
           end
-          // ---- RV32 'A' atomics (word-aligned; illegal case falls to else) ---
-          else if (amo_mem_ex) begin            // LR / AMO<op> / SC-success
-            if (!mem_stall) state <= S_AMO_LD;   // start the read-modify-write
-          end
-          else if (amo_valid && is_sc && !sc_ok && !ex_trap) begin  // SC failed
-            resv_valid <= 1'b0;                  // any SC clears the reservation
-            pc <= next_pc; state <= S_FETCH;     // rd=1, no store (commits here)
-          end
+          else if (amo_mem_ex)                  state <= is_sc ? S_AMO_ST : S_AMO_LD;
           else if (d_mem_re && !ex_trap)        state <= S_LOAD;
           else if (d_is_md  && !ex_trap)        state <= S_MD;
           else if (d_mem_we && !ex_trap && mis) begin
             if (!mem_stall) state <= S_STORE2;   // hold beat0 until accepted
           end
           else if (d_mem_we && !ex_trap) begin
-            if (!mem_stall) begin
-              resv_valid <= 1'b0;                 // a plain store may drop the reservation
-              pc <= next_pc; state <= S_FETCH;    // aligned store
-            end
+            if (!mem_stall) begin pc <= next_pc; state <= S_FETCH; end  // aligned store
           end
-          else begin
-            // any trap (incl. an illegal AMO) or interrupt clears a reservation
-            if (commit && (ex_trap || take_irq)) resv_valid <= 1'b0;
-            pc <= next_pc; state <= S_FETCH;                             // ALU/branch
-          end
-        end
-        // ---- AMO read (M[rs1] -> amo_t); LR.W also sets the reservation ------
-        S_AMO_LD: if (!mem_stall) begin
-          amo_t <= dmem_rdata;                   // capture original word
-          if (is_lr) begin                       // LR.W: load-only, sets reservation
-            resv_valid <= 1'b1; resv_addr <= {rdata1[XLEN-1:2],2'b00};
-            pc <= next_pc; state <= S_FETCH;
-          end else begin
-            state <= S_AMO_ST;                   // AMO<op> / SC-success: write beat
-          end
-        end
-        // ---- AMO write-back beat (store op-result / SC data); commits ---------
-        S_AMO_ST: if (!mem_stall) begin
-          resv_valid <= 1'b0;                    // successful SC / AMO clears resv
-          pc <= next_pc; state <= S_FETCH;
+          else begin pc <= next_pc; state <= S_FETCH; end                // ALU/branch
         end
         S_LOAD: if (!mem_stall) begin
           if (mis) begin ld_w0 <= dmem_rdata; state <= S_LOAD2; end
           else     begin pc <= next_pc; state <= S_FETCH; end
         end
         S_LOAD2:  if (!mem_stall) begin pc <= next_pc; state <= S_FETCH; end
-        S_STORE2: if (!mem_stall) begin resv_valid <= 1'b0; pc <= next_pc; state <= S_FETCH; end
+        S_STORE2: if (!mem_stall) begin pc <= next_pc; state <= S_FETCH; end
+        S_AMO_LD: if (!mem_stall) begin
+          amo_t <= dmem_rdata;
+          if (is_lr) begin pc <= next_pc; state <= S_FETCH; end
+          else       state <= S_AMO_ST;
+        end
+        S_AMO_ST: if (!mem_stall) begin pc <= next_pc; state <= S_FETCH; end
         S_MD:   if (md_done) begin pc <= next_pc; state <= S_FETCH; end
         S_HALTED: if (dbg_resumereq) begin    // resume from debug mode
           dbg_mode <= 1'b0; pc <= dpc; state <= S_FETCH;
@@ -866,8 +866,8 @@ module mist_es_core
       rvfi_intr_r  <= 1'b0;
     end else if (commit) begin
       rvfi_order_r <= rvfi_order_r + 64'd1;
-      rvfi_intr_r  <= ex_trap | take_irq;   // we just vectored to mtvec
-    end
+      rvfi_intr_r  <= ex_trap;            // we just vectored to mtvec
+    end else if (take_irq) rvfi_intr_r <= 1'b1;
   end
 
   assign rvfi_valid     = commit;
@@ -876,10 +876,9 @@ module mist_es_core
   assign rvfi_trap      = ex_trap;
   assign rvfi_halt      = 1'b0;
   assign rvfi_intr      = rvfi_intr_r;
-  assign rvfi_mode      = 2'b11;            // M-mode only
+  assign rvfi_mode      = cur_priv;
   assign rvfi_ixl       = 2'b01;            // XLEN = 32
-  // AMO<op>/SC also consume rs2 (LR does not); expose it on the RVFI channel.
-  wire rvfi_uses_rs2 = d_uses_rs2 || (amo_valid && !is_lr);
+  wire rvfi_uses_rs2 = d_uses_rs2 || (amo_valid && !is_lr) || (is_crypto && !is_sha && !is_brev8);
   assign rvfi_rs1_addr  = rs1;
   assign rvfi_rs2_addr  = rvfi_uses_rs2 ? rs2 : 5'd0;
   assign rvfi_rs1_rdata = rdata1;
@@ -889,9 +888,9 @@ module mist_es_core
   assign rvfi_pc_rdata  = pc;
   assign rvfi_pc_wdata  = next_pc;
   // memory channel (effective word-aligned access; byte masks from width/offset)
-  assign rvfi_mem_addr  = {alu_y[XLEN-1:2], 2'b00};
-  assign rvfi_mem_rmask = d_mem_re ? be8[3:0] : 4'd0;
-  assign rvfi_mem_wmask = d_mem_we ? dmem_be  : 4'd0;
+  assign rvfi_mem_addr  = {ls_addr[XLEN-1:2], 2'b00};
+  assign rvfi_mem_rmask = ex_trap ? 4'd0 : (state==S_AMO_LD || (state==S_AMO_ST && !is_sc)) ? 4'hF : d_mem_re ? be8[3:0] : 4'd0;
+  assign rvfi_mem_wmask = (!ex_trap && dmem_we) ? dmem_be : 4'd0;
   assign rvfi_mem_rdata = dmem_rdata;
   assign rvfi_mem_wdata = dmem_wdata;
 `endif

@@ -4,12 +4,16 @@
 // Combinational access check for one memory reference (fetch / load / store).
 // Implements the standard PMP matching modes per region — OFF / TOR / NA4 /
 // NAPOT — with R/W/X permission bits and the L (lock) bit. This is the ISA
-// feature behind M/U memory isolation in Ibex/OpenTitan, Hazard3, etc.
+// feature behind M/U memory isolation.
 //
 //   * M-mode bypasses a region's permissions UNLESS that region is locked (L=1).
 //   * The lowest-numbered matching region wins (RISC-V priority rule).
 //   * No region matches: M-mode is allowed; U-mode is denied (when >=1 region
 //     is implemented). With NPMP=0 the whole check is a pass-through.
+//   * Smepmp mseccfg.MML=1 (machine mode lockdown): permissions follow the
+//     Smepmp 1.0 truth table. L=1 rules are M-mode-only, L=0 rules are
+//     U-mode-only, and four {L,R,W,X} encodings define shared regions. M-mode
+//     may not execute from memory that matches no rule.
 //
 // Config/address CSRs are passed in as flat vectors (one 8-bit cfg + one 32-bit
 // addr per region) so the holder (the CSR file) owns the architectural state.
@@ -75,11 +79,11 @@ module three_sipp_esr_pmp #(
         2'd2: match[i] = (aw == pa);                        // NA4
         2'd3: match[i] = ((aw & ~m) == (pa & ~m));          // NAPOT
       endcase
-      perm     = (do_x & X) | (do_r & R) | (do_w & W);
+      perm     = !((do_x & !X) | (do_r & !R) | (do_w & !W));   // an atomic needs R and W
       mp       = mml_perm({L, R, W, X});
       rwx      = priv_m ? mp[5:3] : mp[2:0];
       if (mml)
-        allow[i] = (do_r & rwx[2]) | (do_w & rwx[1]) | (do_x & rwx[0]);
+        allow[i] = !((do_r & !rwx[2]) | (do_w & !rwx[1]) | (do_x & !rwx[0]));
       else
         allow[i] = (priv_m && !L) ? 1'b1 : perm;            // M bypasses unless locked
     end
@@ -87,8 +91,9 @@ module three_sipp_esr_pmp #(
     matched = 1'b0; sel_allow = 1'b0;
     for (i = NPMP-1; i >= 0; i = i - 1)
       if (match[i]) begin matched = 1'b1; sel_allow = allow[i]; end
-    // no match: U always denied; M denied only under MMWP (whitelist policy)
-    fault = matched ? ~sel_allow : (~priv_m | mmwp | (mml & do_x));  // MML: no M exec from unmatched memory
+    // no match: U always denied; M denied under MMWP (whitelist policy), and
+    // under MML M-mode may not execute from unmatched memory
+    fault = matched ? ~sel_allow : (~priv_m | mmwp | (mml & do_x));
   end
 endmodule
 `default_nettype wire
