@@ -14,7 +14,8 @@
 // ---------------------------------------------------------------------------
 module mist_es_axil_master
   import mist_es_pkg::*;
-#( parameter logic [XLEN-1:0] RESET_PC = 32'h0 )
+#( parameter logic [XLEN-1:0] RESET_PC = 32'h0,
+   parameter bit SECURE = 1'b0, XB = 1'b0, ZK = 1'b0, CFI = 1'b0 )      // options of the core
 ( input logic clk, rst,
   // AXI4-Lite master
   output logic [31:0] awaddr, output logic awvalid, input logic awready,
@@ -29,7 +30,7 @@ module mist_es_axil_master
   logic [3:0]  dmem_be;
   logic        rv, rwe; logic [4:0] rrd; logic [31:0] rpc,rin,rval;
 
-  mist_es_core #(.RESET_PC(RESET_PC)) u_core (
+  mist_es_core #(.RESET_PC(RESET_PC), .SECURE(SECURE), .XB(XB), .ZK(ZK), .CFI(CFI)) u_core (
     .clk(clk), .rst(rst), .imem_addr(imem_addr), .imem_en(imem_en), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we), .dmem_be(dmem_be),
     .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
@@ -141,11 +142,12 @@ endmodule
 // ---------------------------------------------------------------------------
 module mist_es_axil_soc
   import mist_es_pkg::*;
+#( parameter bit SECURE = 1'b0, XB = 1'b0, ZK = 1'b0, CFI = 1'b0 )
 ( input logic clk, rst, output logic [31:0] tohost, output logic tohost_we );
   logic [31:0] awaddr,wdata,araddr,rdata; logic [3:0] wstrb; logic [1:0] bresp,rresp;
   logic awvalid,awready,wvalid,wready,bvalid,bready,arvalid,arready,rvalid,rready;
 
-  mist_es_axil_master #(.RESET_PC(32'h0)) u_m (.clk(clk),.rst(rst),
+  mist_es_axil_master #(.RESET_PC(32'h0), .SECURE(SECURE), .XB(XB), .ZK(ZK), .CFI(CFI)) u_m (.clk(clk),.rst(rst),
     .awaddr(awaddr),.awvalid(awvalid),.awready(awready),
     .wdata(wdata),.wstrb(wstrb),.wvalid(wvalid),.wready(wready),
     .bresp(bresp),.bvalid(bvalid),.bready(bready),
