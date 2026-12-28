@@ -3,3 +3,4 @@ build/
 *.jou
 .Xil/
 !prebuilt/*.mem
+!sim/

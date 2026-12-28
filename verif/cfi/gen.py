@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """gen.py <seed> <snippets> <out.S>: random program for tb_cfi.sv: calls, returns and indirect jumps in every form, right and wrong.
 A wrong return can also go back. s2 is the address of the next snippet, s8 the highest one so far: the trap handler continues there,
-also after the interrupt with which the bench ends a loop, so every program ends. If the checks were never switched on it runs twice."""
+also after the interrupt with which the bench ends a loop, so nearly every program ends. If the checks were never switched on it runs twice."""
 import random, sys
 seed, n, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 R = random.Random(seed); L = []; lab = 0

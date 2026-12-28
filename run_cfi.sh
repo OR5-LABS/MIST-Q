@@ -16,5 +16,6 @@ one(){ p=sim/cfi/$1
 export -f one; n=${SEEDS:-24} a=${FIRST:-1}; seq $a $((a+n-1)) | xargs -P"${J:-$(nproc)}" -I{} bash -c 'one {}'
 cat sim/cfi/*.bad 2>/dev/null | head -20
 ok=$(cat sim/cfi/*.log | grep -c '^OK')
-cat sim/cfi/*.log | grep '^OK' | sed 's/[^0-9 ]//g' | awk '{for(i=1;i<=NF;i++) s[i]+=$i} END{printf "%d instructions, %d calls, %d returns, %d indirect jumps; refused: %d missing pads, %d returns; %d calls on a full stack, %d returns on an empty one; %d interrupts, %d cycles one waited for a pad\n",s[1],s[2],s[3],s[4],s[5],s[6],s[7],s[8],s[9],s[10]}'
-if [ "$ok" = "$n" ]; then echo "CFI: PASS ($n programs)"; else echo "CFI: FAIL ($((n-ok)) of $n programs)"; exit 1; fi
+cat sim/cfi/*.log | grep '^OK' | sed 's/[^0-9 ]//g' | awk '{for(i=1;i<=NF;i++) s[i]+=$i} END{printf "checks on in %d programs; ",s[11]; printf "%d instructions, %d calls, %d returns, %d indirect jumps; refused: %d missing pads, %d returns; %d calls on a full stack, %d returns on an empty one; %d interrupts, %d cycles one waited for a pad\n",s[1],s[2],s[3],s[4],s[5],s[6],s[7],s[8],s[9],s[10]}'
+on=$(cat sim/cfi/*.log | grep -c "^OK.*checks on: 1$")
+if [ "$ok" = "$n" ] && [ $((on * 10)) -ge $((n * 9)) ]; then echo "CFI: PASS ($n programs)"; else echo "CFI: FAIL ($((n-ok)) of $n programs)"; exit 1; fi
