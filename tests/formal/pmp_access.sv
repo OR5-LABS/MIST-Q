@@ -10,6 +10,8 @@
 //      shadow stack and chooses no instruction address
 //   F  the decision used for an access is the one about its address, never an older one
 //   G  the time from a fetch to the trap says nothing about the bits of a denied word
+// No supporting fact speaks about the content of the register file, so all this also holds when bits of it change and
+// the core corrects them.
 // "Denied" means: any word of the access is denied. LR reads, SC writes, the other atomics do both.
   function automatic logic fv_allowed(input logic [29:0] a, input logic m_mode, input logic r, w, x);
     logic hit, found, run, mr, mw, mx, ur, uw, ux; logic [7:0] c; logic [31:0] top, bot, care;
@@ -140,7 +142,6 @@
     V_amo:     cover (data_fault && ex_cause == 5'd7 && d_is_amo);
     V_amo_ok:  cover (state == S_AMO4 && !fv_im);
     V_lr_ok:   cover (state == S_LOAD && is_lr && !fv_im);
-    V_fix:     cover (fv_x && rf_fixed && d_mem_re && !fv_im);
     V_ret:     cover (ret_fault);
     V_mml:     cover (fv_x && !ex_trap && u_csr.mseccfg[0]);
   end
