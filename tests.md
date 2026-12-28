@@ -108,11 +108,12 @@ Control-flow integrity was off in these runs, because Spike does not have it.
 `verif/cfi/gen.py` writes random programs with calls, returns and indirect jumps in every form: right ones, forged and shifted return addresses, returns without a
 call, missing landing pads, traps at a landing pad, up to 70 nested calls. `verif/cfi/tb_cfi.sv` contains a model of the rules in the README, written without the RTL. It
 follows the retirement trace and says for every instruction whether it must trap with cause 18, with which `mtval`, and where it goes. Interrupts come at random moments; half of
-the programs run with wait states and register errors.
+the programs run with wait states and register errors. A forged return can damage a program's own bookkeeping; the bench then ends it after 100,000 instructions.
 
 | | |
 | :--- | ---: |
 | Programs | 400 |
+| Programs in which the checks were on at the end | 396 |
 | Instructions | 3,058,563 |
 | Calls completed | 164,152 |
 | Returns completed | 171,228 |
@@ -190,7 +191,7 @@ Equal cycle counts say nothing about power or electromagnetic side channels; the
 | MINU and MAXU compare signed | Spike |
 | Reserved unary encoding accepted | Spike |
 | C.LH and C.LHU exchanged | Spike |
-| Mtval of a denied second word is the first address | Spike, `arch_test.S` |
+| `mtval` of a denied second word is the first address | Spike, `arch_test.S` |
 | Return target loses bit 1 | `run_cfi.sh`, `cfi_irq_test.S` |
 | CFIE can be cleared | `cfi_irq_test.S` |
 | MML: Machine mode executes outside all regions | Spike |
@@ -198,7 +199,7 @@ Equal cycle counts say nothing about power or electromagnetic side channels; the
 | Butterfly: reduction constant one too small | crypto vectors |
 | SHA-256: round constant one round late | crypto vectors |
 | Keccak: a write changes both halves of a lane | crypto vectors |
-| Aes32esmi: product with 2 without the reduction | Spike |
+| `aes32esmi`: product with 2 without the reduction | Spike |
 | Time of the trap depends on a denied word | `arch_test.S` |
 | Return check without the upper half of the address | `run_cfi.sh` |
 | Load of a denied address reaches the bus | Spike, `run_cfi.sh` |
