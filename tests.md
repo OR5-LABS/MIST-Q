@@ -204,7 +204,32 @@ Equal cycle counts say nothing about power or electromagnetic side channels; the
 | Return check without the upper half of the address | `run_cfi.sh` |
 | Load of a denied address reaches the bus | Spike, `run_cfi.sh` |
 
-## 10. Reproducing the results
+## 10. Benchmarks on the board
+
+Digilent Arty A7-100T, 100 MHz, code and data in block RAM, all security functions built in. Each run is timed by the cycle counter of
+the SoC and by the PC that receives the report.
+
+| | CoreMark | Dhrystone 2.1 |
+| :--- | :---: | :---: |
+| Score | **164.6 CoreMark**, 1.646 per MHz | **63.9 DMIPS**, 0.639 per MHz |
+| Iterations | 5,000 | 500,000 |
+| Cycles | 3,036,971,154 | 445,000,042 |
+| Time from the cycle counter | 30.37 s | 4.45 s |
+| Time measured by the PC | 30.38 s | 4.46 s |
+| Result check | Checksums correct | Correct |
+
+A third program uses the crypto units on the board and compares the results with published vectors or with software:
+
+| Check | Result | Clock cycles, register accesses included |
+| :--- | :---: | ---: |
+| AES-128, examples of FIPS 197 and SP 800-38A | 2 / 2 | 243 for a block |
+| SHA-256 of "abc" and of an empty message | 2 / 2 | 525 for a block |
+| SHA3-256 of "abc" and of an empty message | 2 / 2 | 1,567 for a block |
+| ML-KEM NTT, 896 butterflies, against software | 1 / 1 | 33,653 |
+
+Logs: [fpga/arty_bench/results/](fpga/arty_bench/results/).
+
+## 11. Reproducing the results
 
 ```bash
 ./run_tests.sh                          # section 2, needs Verilator and a RISC-V GCC

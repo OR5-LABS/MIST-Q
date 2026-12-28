@@ -55,8 +55,8 @@ Measured on a Digilent Arty A7-100T, code and data in on-chip block RAM, all sec
 
 | Benchmark | 100 MHz |
 | :--- | :---: |
-| CoreMark, `rv32im` | @@BOARD@@ |
-| Dhrystone 2.1 | @@BOARD@@ |
+| CoreMark, `rv32im` | **164.6 CoreMark**, 1.646 CoreMark/MHz |
+| Dhrystone 2.1 | **63.9 DMIPS**, 0.639 DMIPS/MHz |
 
 Board logs and the steps to reproduce the scores: [fpga/arty_bench/](fpga/arty_bench/).
 
