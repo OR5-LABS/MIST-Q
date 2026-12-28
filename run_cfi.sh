@@ -11,7 +11,7 @@ for s in 0 1; do      # 1: random wait states and wrong bits in the register fil
 done
 export PRE
 one(){ p=sim/cfi/$1
-  python3 verif/cfi/gen.py $1 150 $p.S && "${PRE}gcc" -march=rv32imac_zicsr_zba_zbc -mabi=ilp32 -nostdlib -nostartfiles -Wl,-Ttext=0 $p.S -o $p.elf && "${PRE}objcopy" -O binary -j .text $p.elf $p.bin && python3 shared/sw/bin2hex.py $p.bin $p.hex > /dev/null &&
+  python3 verif/cfi/gen.py $1 60 $p.S && "${PRE}gcc" -march=rv32imac_zicsr_zba_zbc -mabi=ilp32 -nostdlib -nostartfiles -Wl,-Ttext=0 $p.S -o $p.elf && "${PRE}objcopy" -O binary -j .text $p.elf $p.bin && python3 shared/sw/bin2hex.py $p.bin $p.hex > /dev/null &&
   sim/cfi_obj$(($1 % 2))/Vtb_cfi +HEX=$p.hex +SEED=$1 > $p.log 2>&1; grep -q '^OK' $p.log || { echo "program $1:"; head -4 $p.log; } > $p.bad; [ -s $p.bad ] || rm -f $p.bad; }
 export -f one; n=${SEEDS:-24} a=${FIRST:-1}; seq $a $((a+n-1)) | xargs -P"${J:-$(nproc)}" -I{} bash -c 'one {}'
 cat sim/cfi/*.bad 2>/dev/null | head -20

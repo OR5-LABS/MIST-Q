@@ -37,7 +37,7 @@ module tb_cfi #(parameter bit STALL = 1, FLIP = 0);
     exp_cfi = (bad1 && !(ret && illegal)) || bad2; exp_tval = bad2 ? 2 : 1;
     if (exp_cfi && !trap) fail(bad2 ? "wrong return accepted" : "missing pad accepted", pc);
     check_csr = trap; exp_pc = pc;
-    if (exp_cfi) begin n18++; if (bad2) n2++; else n1++; end
+    if (exp_cfi) begin n18++; if (bad2) n2++; else n1++; if (bad2 && stack.size() == 0) nempty++; end
     if (trap) pad_due = 0;
     else begin
       pad_due = ind; if (jalr) begin have_next = 1; next_pc = tgt; end

@@ -40,7 +40,7 @@ module tb_mist_q;
   end
 
   always @(posedge clk) if (trace) begin
-    if (rv) $display("[TR] pc=%08x instr=%08x rd=x%0d=%08x", rpc, rins, rrd, rval);
+    if (rv) $display("[TR] cycle=%0d pc=%08x instr=%08x rd=x%0d=%08x", cycle, rpc, rins, rrd, rval);
     if (dut.u_core.u_csr.mcause !== mcause_prev) begin
       $display("[TR] mcause=%08x mepc=%08x mtval=%08x", dut.u_core.u_csr.mcause,
                dut.u_core.u_csr.mepc, dut.u_core.u_csr.mtval);
