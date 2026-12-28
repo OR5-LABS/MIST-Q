@@ -1,6 +1,6 @@
 # Makefile -- top-level entry point for MIST-Q workflows
 
-.PHONY: all sim security upriv mml cfi test clean help
+.PHONY: all sim security upriv mml cfi cfi-random test clean help
 
 all: sim
 
@@ -18,6 +18,9 @@ mml:
 
 cfi:
 	./security.sh cfi
+
+cfi-random:
+	./run_cfi.sh
 
 test:
 	./run_tests.sh

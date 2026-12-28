@@ -1,5 +1,6 @@
 build.sh 0 1 0
 run_arch.sh 0 4 0
+run_cfi.sh 0 1 0
 run_debug.sh 0 2 0
 run_rvfi.sh 0 2 0
 security.sh 0 6 0
