@@ -16,7 +16,7 @@ def pad(p):
     if R.random() < p: e("auipc x0, %d" % R.randrange(4))
 funcs = []
 def function():
-    f = new("f"); link = R.choice(["ra", "t0"]); kind = R.randrange(9); lp = R.random() < 0.8
+    f = new("f"); link = R.choice(["ra", "t0"]); kind = R.randrange(10); lp = R.random() < 0.8
     funcs.append((f, link)); L.append(f"    .balign {R.choice([2, 2, 4])}"); L.append(f"{f}:"); pad(1 if lp else 0); filler()
     if kind == 0: e(f"jr {link}")
     elif kind == 1: e(f"jalr x0, 0({link})")
@@ -26,7 +26,8 @@ def function():
     elif kind == 5: e(f"sw {link}, 8(sp)", f"lw {link}, 8(sp)", f"addi {link}, {link}, 1", f"jalr x0, 0({link})")      # bit 0 is cleared
     elif kind == 6: e("mv a7, " + link, "jr a7")                      # not a return: an indirect jump to a place without a pad
     elif kind == 7: e(f"la {link}, {R.choice(funcs)[0]}", f"jr {link}")       # a return to a function
-    else: e(f"xori {link}, {link}, {1 << R.randrange(1, 11)}", f"jr {link}")       # one wrong bit
+    elif R.random() < 0.5: e(f"xori {link}, {link}, {1 << R.randrange(1, 11)}", f"jr {link}")       # one wrong bit
+    else: e(f"lui a7, {1 << R.randrange(0, 20)}", f"xor {link}, {link}, a7", f"jr {link}")          # one of the high bits
 L.append('    .option norelax\n    .section .text.init, "ax"\n    .globl _start\n_start:')
 e("li sp, 0x80004000", "la a0, trap", "csrw mtvec, a0", "li a0, 0x808", "csrw mie, a0", "csrsi mstatus, 8", "li a1, 5", "li s0, 0x1fff", "slli s0, s0, 19", "csrw pmpaddr0, s0", "li a0, -1", "csrw pmpaddr0, a0", "csrwi pmpcfg0, 0x1f")
 early = R.random() < 0.5; on = R.randrange(4) if early else R.randrange(n // 4 + 1)      # early: returns while the shadow stack is empty
