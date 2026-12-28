@@ -13,8 +13,9 @@ mkdir -p sim build/run-logs programs/build
 
 # (re)build the smoke program (same recipe as build.sh)
 PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
-GCC="${GCC:-$(command -v ${RISCV_TC:+"$RISCV_TC/riscv-none-elf-gcc"} riscv-none-elf-gcc || command -v riscv64-unknown-elf-gcc || command -v riscv64-elf-gcc)}"
-OBJCOPY="${OBJCOPY:-${GCC%gcc}objcopy}"
+PRE=""; for p in ${RISCV_TC:+"$RISCV_TC/riscv-none-elf-"} riscv-none-elf- riscv64-unknown-elf- riscv64-elf-; do command -v "${p}gcc" > /dev/null && { PRE=$p; break; }; done
+[ -n "$PRE" ] || { echo "ERROR: RISC-V GCC not found."; exit 1; }
+GCC="${PRE}gcc"; OBJCOPY="${PRE}objcopy"
 "$GCC" -march=rv32imac_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
   -T shared/sw/link.ld programs/mist_q_smoke.S -o programs/build/mist_q_smoke.elf
 "$OBJCOPY" -O binary -j .text programs/build/mist_q_smoke.elf programs/build/mist_q_smoke.bin
