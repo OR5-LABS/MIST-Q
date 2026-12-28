@@ -52,14 +52,19 @@ module five_sipp_af_ntt (
 
   // Barrett reduction: t = floor(prod * 5039 / 2^24) is the quotient or one less, so the
   // remainder r is below 2 q. 5039 = floor(2^24 / 3329). Checked for all products below q^2.
+  // The constants are sums of powers of two: 5039 = 4096 + 1024 - 64 - 16 - 1, of which the first
+  // three are added behind the multiplier, and 3329 = 4096 - 512 - 256 + 1.
+  (* use_dsp = "yes" *) wire  [23:0] prod = zeta_r * b_r;
+  (* use_dsp = "no" *)  logic [30:0] pm_q;                       // prod * (4096 + 1024 - 64) / 64
+  (* use_dsp = "no" *)  logic [12:0] r_q;                        // zeta * b mod q, or q more
   logic [23:0] prod_q;
-  logic [12:0] r_q;                       // zeta * b mod q, or q more
-  wire  [36:0] pm = prod_q * 13'd5039;
+  (* use_dsp = "no" *)  wire  [36:0] pm = {pm_q, 6'd0} - {9'd0, prod_q, 4'd0} - {13'd0, prod_q};
   wire  [12:0] t  = pm[36:24];
-  wire  [12:0] tq = {t[0], 12'd0} - {t[3:0], 9'd0} - {t[4:0], 8'd0} + t;      // t * 3329, low 13 bits
+  (* use_dsp = "no" *)  wire  [4:0]  t3 = t[4:0] + {t[3:0], 1'b0};      // the bits of t * 768 from bit 8 on
   always_ff @(posedge clk) begin
-    prod_q <= zeta_r * b_r;
-    r_q    <= prod_q[12:0] - tq;
+    prod_q <= prod;
+    pm_q   <= {1'b0, prod, 6'd0} + {3'd0, prod, 4'd0} - {7'd0, prod};
+    r_q    <= {prod_q[12] ^ t[0], prod_q[11:0]} + {t3, 8'd0} - t;               // minus t * 3329, low 13 bits
   end
 
   wire  [12:0] r_s      = r_q - {1'b0, Q};
