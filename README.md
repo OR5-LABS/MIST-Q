@@ -55,8 +55,8 @@ Measured on a Digilent Arty A7-100T, code and data in on-chip block RAM, all sec
 
 | Benchmark | 100 MHz |
 | :--- | :---: |
-| CoreMark, `rv32im` | @BOARD_CM@ |
-| Dhrystone 2.1 | @BOARD_DH@ |
+| CoreMark, `rv32im` | @@BOARD@@ |
+| Dhrystone 2.1 | @@BOARD@@ |
 
 Board logs and the steps to reproduce the scores: [fpga/arty_bench/](fpga/arty_bench/).
 
@@ -68,10 +68,11 @@ Placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg324-1` (slo
 
 | | Core | Security block |
 | :--- | :---: | :---: |
-| Clock (timing met) | @MHZ@ MHz | @MHZ@ MHz |
-| LUTs | @LUT_CORE@ | @LUT_PQC@ |
-| Registers | @FF_CORE@ | @FF_PQC@ |
-| DSP blocks | @DSP_CORE@ | @DSP_PQC@ |
+| Clock (timing met) | 100 MHz | 100 MHz |
+| LUTs | 5,149 | 5,346 |
+| Registers | 1,457 | 3,459 |
+| DSP blocks | 4 | 1 |
+| Block RAM (18 Kbit) | 1, for the shadow stack | 10, for the AES tables |
 
 ---
 
@@ -79,11 +80,11 @@ Placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg324-1` (slo
 
 | Method | Result |
 | :--- | :--- |
-| RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **@ACT1@** |
-| Random programs compared with Spike | @SPIKE@ instructions, 0 differences |
-| Random calls, returns and indirect jumps compared with a model of the control-flow checks | @CFI@ instructions, 0 differences |
+| RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **275 / 275** |
+| Random programs compared with Spike | 17,005,736 instructions, 0 differences |
+| Random calls, returns and indirect jumps compared with a model of the control-flow checks | 3,058,563 instructions, 0 differences |
 | Formal proof: no access that the PMP or Smepmp rules deny | proved |
-| Upstream `riscv-tests` | @RT1@; the other one tests trigger registers |
+| Upstream `riscv-tests` | 109 / 110; the other one tests trigger registers |
 | Crypto blocks against NIST, OpenSSL and hashlib vectors | 11,820 vectors, 0 wrong |
 
 Details: [tests.md](tests.md).

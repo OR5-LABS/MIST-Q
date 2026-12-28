@@ -1,0 +1,251 @@
+Verification results, MIST-Q, all in simulation or formal proof
+RTL: commit ea58e55. Simulator: Verilator 5.036. GCC 14.2.0; certification tests: GCC 15.2.0-1. MIST-Q uses SECURE=1.
+
+Certification tests (riscv-arch-test ff048d2, Sail RISC-V model 0.17.1)
+SECURE=1
+priv/Exceptions              8/8
+priv/Interrupts              22/22
+priv/PMP                     61/61
+priv/Sm                      29/29
+priv/U                       9/9
+rv32i/I                      39/39
+rv32i/M                      8/8
+rv32i/Zaamo                  9/9
+rv32i/Zalrsc                 2/2
+rv32i/Zba                    3/3
+rv32i/Zbb                    18/18
+rv32i/Zbc                    3/3
+rv32i/Zbkc                   2/2
+rv32i/Zbs                    8/8
+rv32i/Zca                    26/26
+rv32i/Zcb                    11/11
+rv32i/Zicntr                 2/2
+rv32i/Zicond                 2/2
+rv32i/Zicsr                  6/6
+rv32i/Zifencei               1/1
+rv32i/Zkne                   2/2
+rv32i/Zmmul                  4/4
+TOTAL 275/275 passed
+
+SECURE=0
+priv/Exceptions              7/7
+priv/Interrupts              12/12
+priv/Sm                      29/29
+rv32i/I                      39/39
+rv32i/M                      8/8
+rv32i/Zaamo                  9/9
+rv32i/Zalrsc                 2/2
+rv32i/Zba                    3/3
+rv32i/Zbb                    18/18
+rv32i/Zbc                    3/3
+rv32i/Zbkc                   2/2
+rv32i/Zbs                    8/8
+rv32i/Zca                    26/26
+rv32i/Zcb                    11/11
+rv32i/Zicntr                 2/2
+rv32i/Zicond                 2/2
+rv32i/Zicsr                  6/6
+rv32i/Zifencei               1/1
+rv32i/Zkne                   2/2
+rv32i/Zmmul                  4/4
+TOTAL 194/194 passed
+
+riscv-tests d11abcf (rv32ui, um, ua, uc, mi, uzba, uzbb, uzbc, uzbs)
+SECURE=1: 109 / 110
+rv32mi-breakpoint FAIL (test 2)
+SECURE=0: 108 / 110
+rv32mi-breakpoint FAIL (test 2)
+rv32mi-pmpaddr FAIL (test 1)
+
+Comparison with Spike 7d673bd, random programs (verif/spike)
+== SECURE=1, seeds 10000..10499
+4334377 instructions equal to Spike (161110 below M-mode), 185478 traps, 277180 interrupts, 16186298 cycles
+  accepted: SC fails after another store, atomic, trap or xRET of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop): 1040
+  accepted: marchid is chosen by the implementation: 151
+  accepted: mcycle counts clock cycles: 812
+  accepted: mip shows the interrupt lines: 75
+  accepted: misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both): 5981
+  accepted: misaligned access over two PMP rules: each word is allowed, the core splits the access: 7057
+  accepted: misaligned access, second word denied: mtval is the address of that word: 2844
+  accepted: mtval = 0 for an illegal instruction (allowed): 1763
+  accepted: mtvec.MODE is WARL: this core has direct mode only: 250
+  cause 1: 32634
+  cause 11: 2833
+  cause 2: 39079
+  cause 3: 6107
+  cause 5: 43900
+  cause 7: 54096
+  cause 8: 6829
+  instruction over two words directly after a write to mseccfg: 1588
+  instruction over two words directly after a write to mstatus: 47814
+  instruction over two words directly after a write to pmpaddr: 15121
+  instruction over two words directly after a write to pmpcfg: 27115
+  interrupt 11: 116747
+  interrupt 3: 90924
+  interrupt 7: 69509
+  interrupt directly after the CSR write or xRET that enables or could enable it: 239879
+  load or store over two words directly after a write to mseccfg: 1455
+  load or store over two words directly after a write to mseccfg, denied: 1545
+  load or store over two words directly after a write to mstatus: 1858
+  load or store over two words directly after a write to mstatus, denied: 5844
+  load or store over two words directly after a write to pmpaddr: 923
+  load or store over two words directly after a write to pmpaddr, denied: 2078
+  load or store over two words directly after a write to pmpcfg: 1527
+  load or store over two words directly after a write to pmpcfg, denied: 4677
+== SECURE=1, random wait states, seeds 10000..10499
+4334877 instructions equal to Spike (159410 below M-mode), 184856 traps, 283947 interrupts, 22030023 cycles
+  accepted: SC fails after another store, atomic, trap or xRET of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop): 1085
+  accepted: marchid is chosen by the implementation: 150
+  accepted: mcycle counts clock cycles: 806
+  accepted: mip shows the interrupt lines: 97
+  accepted: misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both): 5946
+  accepted: misaligned access over two PMP rules: each word is allowed, the core splits the access: 6990
+  accepted: misaligned access, second word denied: mtval is the address of that word: 2826
+  accepted: mtval = 0 for an illegal instruction (allowed): 1738
+  accepted: mtvec.MODE is WARL: this core has direct mode only: 250
+  cause 1: 32670
+  cause 11: 2816
+  cause 2: 38826
+  cause 3: 6070
+  cause 5: 43743
+  cause 7: 53970
+  cause 8: 6761
+  instruction over two words directly after a write to mseccfg: 1553
+  instruction over two words directly after a write to mstatus: 47220
+  instruction over two words directly after a write to pmpaddr: 14889
+  instruction over two words directly after a write to pmpcfg: 26687
+  interrupt 11: 118485
+  interrupt 3: 93681
+  interrupt 7: 71781
+  interrupt directly after the CSR write or xRET that enables or could enable it: 235119
+  load or store over two words directly after a write to mseccfg: 1425
+  load or store over two words directly after a write to mseccfg, denied: 1520
+  load or store over two words directly after a write to mstatus: 1810
+  load or store over two words directly after a write to mstatus, denied: 5722
+  load or store over two words directly after a write to pmpaddr: 906
+  load or store over two words directly after a write to pmpaddr, denied: 2057
+  load or store over two words directly after a write to pmpcfg: 1489
+  load or store over two words directly after a write to pmpcfg, denied: 4622
+== SECURE=1, wait states and register errors, seeds 10000..10499
+4336482 instructions equal to Spike (158163 below M-mode), 183888 traps, 292193 interrupts, 27623892 cycles
+  accepted: SC fails after another store, atomic, trap or xRET of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop): 1079
+  accepted: marchid is chosen by the implementation: 150
+  accepted: mcycle counts clock cycles: 797
+  accepted: mip shows the interrupt lines: 96
+  accepted: misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both): 5905
+  accepted: misaligned access over two PMP rules: each word is allowed, the core splits the access: 6930
+  accepted: misaligned access, second word denied: mtval is the address of that word: 2798
+  accepted: mtval = 0 for an illegal instruction (allowed): 1730
+  accepted: mtvec.MODE is WARL: this core has direct mode only: 250
+  cause 1: 32652
+  cause 11: 2794
+  cause 2: 38507
+  cause 3: 6035
+  cause 5: 43544
+  cause 7: 53670
+  cause 8: 6686
+  instruction over two words directly after a write to mseccfg: 1524
+  instruction over two words directly after a write to mstatus: 46722
+  instruction over two words directly after a write to pmpaddr: 14679
+  instruction over two words directly after a write to pmpcfg: 26299
+  instructions repeated after an ECC correction: 3453610
+  interrupt 11: 121608
+  interrupt 3: 96046
+  interrupt 7: 74539
+  interrupt directly after the CSR write or xRET that enables or could enable it: 233170
+  load or store over two words directly after a write to mseccfg: 1410
+  load or store over two words directly after a write to mseccfg, denied: 1500
+  load or store over two words directly after a write to mstatus: 1785
+  load or store over two words directly after a write to mstatus, denied: 5674
+  load or store over two words directly after a write to pmpaddr: 898
+  load or store over two words directly after a write to pmpaddr, denied: 2021
+  load or store over two words directly after a write to pmpcfg: 1491
+  load or store over two words directly after a write to pmpcfg, denied: 4521
+  register file bits changed or restored: 2130365
+== SECURE=0, seeds 20000..20199
+2000000 instructions equal to Spike (0 below M-mode), 43977 traps, 144964 interrupts, 7721482 cycles
+  accepted: SC fails after another store, atomic, trap or xRET of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop): 1448
+  accepted: marchid is chosen by the implementation: 166
+  accepted: mcycle counts clock cycles: 854
+  accepted: mip shows the interrupt lines: 80
+  accepted: misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both): 5265
+  accepted: mtval = 0 for an illegal instruction (allowed): 1381
+  accepted: mtvec.MODE is WARL: this core has direct mode only: 100
+  cause 11: 2788
+  cause 2: 31256
+  cause 3: 4668
+  cause 5: 1131
+  cause 7: 4134
+  interrupt 11: 61041
+  interrupt 3: 47078
+  interrupt 7: 36845
+  interrupt directly after the CSR write or xRET that enables or could enable it: 121598
+== SECURE=0, random wait states, seeds 20000..20199
+2000000 instructions equal to Spike (0 below M-mode), 43598 traps, 149966 interrupts, 10589697 cycles
+  accepted: SC fails after another store, atomic, trap or xRET of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop): 1478
+  accepted: marchid is chosen by the implementation: 165
+  accepted: mcycle counts clock cycles: 843
+  accepted: mip shows the interrupt lines: 72
+  accepted: misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both): 5210
+  accepted: mtval = 0 for an illegal instruction (allowed): 1375
+  accepted: mtvec.MODE is WARL: this core has direct mode only: 100
+  cause 11: 2768
+  cause 2: 30977
+  cause 3: 4642
+  cause 5: 1123
+  cause 7: 4088
+  interrupt 11: 63049
+  interrupt 3: 48670
+  interrupt 7: 38247
+  interrupt directly after the CSR write or xRET that enables or could enable it: 119450
+
+Control-flow integrity, random programs against the model (run_cfi.sh)
+checks on in 396 programs; 3058563 instructions, 164152 calls, 171228 returns, 129685 indirect jumps; refused: 4901 missing pads, 22236 returns; 24288 calls on a full stack, 55373 returns on an empty one; 95056 interrupts, 1824 cycles one waited for a pad
+CFI: PASS (400 programs)
+
+PMP access rules, k-induction (tests/formal/pmp_access.sh, Boolector)
+PMP access, 8 entries: PROVED (k=3)
+Cover, 1 entry: every kind of fault and access can happen
+Reached cover statement in step 6 at mist_es_core: V_fetch
+Reached cover statement in step 7 at mist_es_core: V_amo
+Reached cover statement in step 7 at mist_es_core: V_store
+Reached cover statement in step 7 at mist_es_core: V_ret
+Reached cover statement in step 8 at mist_es_core: V_mml
+Reached cover statement in step 8 at mist_es_core: V_span_d
+Reached cover statement in step 9 at mist_es_core: V_span_f
+Reached cover statement in step 11 at mist_es_core: V_user
+Reached cover statement in step 12 at mist_es_core: V_lr_ok
+Reached cover statement in step 14 at mist_es_core: V_span_ok
+Reached cover statement in step 14 at mist_es_core: V_amo_ok
+Status: PASSED
+
+Planted bugs, one at a time (Spike bench with wait states and register errors | run_cfi.sh programs 1..12 | crypto vectors | directed programs)
+no bug: all benches pass
+CSR instruction goes directly to the next fetch: PMP masks one cycle old: spike: OK | cfi: ok | CRYPTO: PASS | arch: FAIL (code 33554432) cfi_irq: PASS
+TOR region without its lower bound: spike: DIFFERENCE seed 1011 instruction 3620: Spike traps, the core does not | cfi: ok | CRYPTO: PASS | arch: TIMEOUT — no tohost wri cfi_irq: PASS
+Decision about the first word of a straddling fetch overwritten during a wait state: spike: DIFFERENCE seed 1015 instruction 173: mtval: core 00000286, Spike 00000288 | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+SC writes before the PMP decision counts: spike: DIFFERENCE seed 1050 instruction 4887: register: core we=1 x28=0003f000, Spike we=1 x28=ee781aaa | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Atomics need only read permission: spike: DIFFERENCE seed 1050 instruction 2863: Spike traps, the core does not | cfi: ok | CRYPTO: PASS | arch: FAIL (code 4194304) cfi_irq: PASS
+First word of a misaligned access before the decision about the second: spike: DIFFERENCE seed 1001 instruction 728: store: core [30088]=00000a00/ffffff00, Spike [30078]=00021800/ffffffff | cfi: ok | CRYPTO: PASS | arch: FAIL (code 4096) cfi_irq: PASS
+Fetch decision taken again after an ECC correction: spike: DIFFERENCE seed 1001 instruction 989: the core traps, Spike does not | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Misaligned atomic judged on an uncorrected address: spike: DIFFERENCE seed 1002 instruction 1050: the core traps, Spike does not | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Return accepted with an empty shadow stack: spike: OK | cfi: program 1: CFI difference at 0000007e, instruction 183: wrong return accepted | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Interrupt taken before the landing pad is checked: spike: OK | cfi: program 1: CFI difference at 00000204, instruction 1229: interrupt before the landing pad was checked | CRYPTO: PASS | arch: PASS cfi_irq: FAIL (code 8)
+Call on a full shadow stack moves the pointer: spike: OK | cfi: program 1: CFI difference at 0000086e, instruction 2889: wrong return accepted | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Landing pad still expected after a trap: spike: OK | cfi: program 1: CFI difference at 00000800, instruction 309: cause 18 without a reason | CRYPTO: PASS | arch: PASS cfi_irq: TIMEOUT — no tohost wri
+CLMULH equals CLMULR: spike: DIFFERENCE seed 1008 instruction 340: register: core we=1 x21=0000004b, Spike we=1 x21=00000025 | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+MINU and MAXU compare signed: spike: DIFFERENCE seed 1004 instruction 254: register: core we=1 x17=fffffa70, Spike we=1 x17=03006c84 | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Reserved unary encoding accepted: spike: DIFFERENCE seed 1031 instruction 1235: Spike traps, the core does not | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+C.LH and C.LHU exchanged: spike: DIFFERENCE seed 1000 instruction 121: register: core we=1 x14=ffffe400, Spike we=1 x14=0000e400 | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Mtval of a denied second word is the first address: spike: DIFFERENCE seed 1001 instruction 703: mtval: core 0003008d, Spike 0003008c | cfi: ok | CRYPTO: PASS | arch: FAIL (code 6144) cfi_irq: PASS
+Return target loses bit 1: spike: OK | cfi: program 1: CFI difference at 00000858, instruction 101: came from an instruction that goes to 0000085a | CRYPTO: PASS | arch: PASS cfi_irq: TIMEOUT — no tohost wri
+CFIE can be cleared: spike: OK | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: TIMEOUT — no tohost wri
+MML: Machine mode executes outside all regions: spike: DIFFERENCE seed 1015 instruction 1232: Spike traps, the core does not | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Locked rule does not bind Machine mode: spike: DIFFERENCE seed 1015 instruction 172: Spike traps, the core does not | cfi: ok | CRYPTO: PASS | arch: TIMEOUT — no tohost wri cfi_irq: PASS
+Butterfly: reduction constant one too small: spike: OK | cfi: ok | CRYPTO: FAIL (2 wrong) | arch: PASS cfi_irq: PASS
+SHA-256: round constant one round late: spike: OK | cfi: ok | CRYPTO: FAIL (3592 wrong) | arch: PASS cfi_irq: PASS
+Keccak: a write changes both halves of a lane: spike: OK | cfi: ok | CRYPTO: FAIL (9100 wrong) | arch: PASS cfi_irq: PASS
+Aes32esmi: product with 2 without the reduction: spike: DIFFERENCE seed 1006 instruction 1948: register: core we=1 x14=d0b0b060, Spike we=1 x14=cbb0b07b | cfi: ok | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Time of the trap depends on a denied word: spike: OK | cfi: ok | CRYPTO: PASS | arch: FAIL (code 67108864) cfi_irq: PASS
+Return check without the upper half of the address: spike: OK | cfi: program 1: CFI difference at 000007ba, instruction 432: wrong return accepted | CRYPTO: PASS | arch: PASS cfi_irq: PASS
+Load of a denied address reaches the bus: spike: ACCESS WHILE THE MEMORY IS BUSY | cfi: program 1: stopped | CRYPTO: PASS | arch: PASS cfi_irq: PASS

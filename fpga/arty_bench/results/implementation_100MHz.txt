@@ -1,0 +1,17 @@
+MIST-Q on the Digilent Arty A7-100T (xc7a100tcsg324-1), Vivado 2023.2, RTL commit ea58e55
+Clock 100 MHz: WNS +0.193 ns, WHS +0.038 ns after routing, no timing exceptions except the reset button. Whole design with memories, UART and clock generator:
+LUT 10556, FF 5090, block RAM tiles 29.5, DSP 5
+
+|       Instance      |        Module       | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
+| arty_top            |               (top) |      10556 |      10500 |      56 |    0 | 5090 |     24 |     11 |          5 |
+|   u_soc             |            arty_soc |      10555 |      10499 |      56 |    0 | 5086 |     24 |     11 |          5 |
+|     u_core          |        mist_es_core |       5149 |       5093 |      56 |    0 | 1457 |      0 |      1 |          4 |
+|       u_csr         |         mist_es_csr |       1459 |       1459 |       0 |    0 |  644 |      0 |      0 |          0 |
+|       u_md          |      mist_es_muldiv |        263 |        263 |       0 |    0 |  160 |      0 |      0 |          4 |
+|     u_pqc           |          mist_q_pqc |       5346 |       5346 |       0 |    0 | 3459 |      0 |     10 |          1 |
+|       u_aes         |          mist_q_aes |        828 |        828 |       0 |    0 |  645 |      0 |     10 |          0 |
+|       u_keccak32    |     mist_q_keccak32 |       3473 |       3473 |       0 |    0 | 1606 |      0 |      0 |          0 |
+|         u_keccak    | five_sipp_af_keccak |       3473 |       3473 |       0 |    0 | 1606 |      0 |      0 |          0 |
+|       u_ntt32       |        mist_q_ntt32 |        134 |        134 |       0 |    0 |   79 |      0 |      0 |          1 |
+|         u_ntt       |    five_sipp_af_ntt |        134 |        134 |       0 |    0 |   79 |      0 |      0 |          1 |
+|       u_sha256      |       mist_q_sha256 |        903 |        903 |       0 |    0 | 1065 |      0 |      0 |          0 |

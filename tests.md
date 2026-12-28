@@ -3,7 +3,7 @@
 MIST-Q combines the MIST-ES core (RV32IMACB with Zicsr, Zifencei, Zicntr, Zbc, Zcb, Zicond, Zkne and
 SHA-256 instructions, Machine and User mode, 8 PMP regions with Smepmp, control-flow integrity) with
 units for Keccak-f[1600], the ML-KEM butterfly, AES-128 and SHA-256. All results below belong to RTL
-commit `@COMMIT@`. Simulator: Verilator 5.036.
+commit `ea58e55`. Simulator: Verilator 5.036.
 
 ## 1. Summary
 
@@ -11,15 +11,15 @@ The core in MIST-Q is always built with `SECURE=1`. The same source with `SECURE
 
 | Method | MIST-Q (`SECURE=1`) | `SECURE=0` |
 | :--- | :--- | :--- |
-| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference) | **@ACT1@** | **@ACT0@** |
-| Random programs compared with Spike | @SP10@ instructions, 0 differences | @SP00@ instructions, 0 differences |
-| The same with random memory wait states | @SP11@ instructions, 0 differences | @SP01@ instructions, 0 differences |
-| The same with wait states and single-bit errors in the register file | @SPF@ instructions, 0 differences | – |
-| Random calls, returns and indirect jumps compared with a model of the control-flow checks | @CFI@ instructions, 0 differences | – |
-| Upstream `riscv-tests` (`d11abcf`) | @RT1@ | @RT0@ |
+| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference) | **275 / 275** | **194 / 194** |
+| Random programs compared with Spike | 4,334,377 instructions, 0 differences | 2,000,000 instructions, 0 differences |
+| The same with random memory wait states | 4,334,877 instructions, 0 differences | 2,000,000 instructions, 0 differences |
+| The same with wait states and single-bit errors in the register file | 4,336,482 instructions, 0 differences | – |
+| Random calls, returns and indirect jumps compared with a model of the control-flow checks | 3,058,563 instructions, 0 differences | – |
+| Upstream `riscv-tests` (`d11abcf`) | 109 / 110 | 108 / 110 |
 | Formal proof of the PMP access rules | proved, 8 regions | – |
 | Crypto units, known and random vectors | 11,820 vectors, 0 wrong | |
-| Planted bugs found | @PL@ | |
+| Planted bugs found | 28 of 28 | |
 
 ## 2. Repository regression
 
@@ -91,10 +91,14 @@ instructions, compressed code, misaligned accesses, User mode, PMP changes, and 
 
 | Run | Instructions | In User mode | Traps | Interrupts | Differences |
 | :--- | ---: | ---: | ---: | ---: | :---: |
-@SPROWS@
+| `SECURE=1` | 4,334,377 | 161,110 | 185,478 | 277,180 | 0 |
+| `SECURE=1`, random wait states | 4,334,877 | 159,410 | 184,856 | 283,947 | 0 |
+| `SECURE=1`, wait states and register errors | 4,336,482 | 158,163 | 183,888 | 292,193 | 0 |
+| `SECURE=0` | 2,000,000 | – | 43,977 | 144,964 | 0 |
+| `SECURE=0`, random wait states | 2,000,000 | – | 43,598 | 149,966 | 0 |
 
 In the run with register errors the bench changes one bit of a stored code word every 13 cycles on average, or restores it. The core corrected
-its operands and repeated an instruction @FIXES@ times.
+its operands and repeated an instruction 3,453,610 times.
 
 The bench accepts behaviour that the specification leaves open and counts each case; the counts are in the log.
 Control-flow integrity was off in these runs, because Spike does not have it.
@@ -108,7 +112,17 @@ the programs run with wait states and register errors.
 
 | | |
 | :--- | ---: |
-@CFIROWS@
+| Programs | 400 |
+| Instructions | 3,058,563 |
+| Calls completed | 164,152 |
+| Returns completed | 171,228 |
+| Indirect jumps completed | 129,685 |
+| Refused: missing landing pad | 4,901 |
+| Refused: wrong return address | 22,236 |
+| Calls on a full shadow stack | 24,288 |
+| Returns on an empty shadow stack | 55,373 |
+| Interrupts | 95,056 |
+| Cycles an interrupt waited for a landing pad | 1,824 |
 | Differences | 0 |
 
 ## 6. Formal proof of the PMP access rules
@@ -146,8 +160,8 @@ Equal cycle counts say nothing about power or electromagnetic side channels; the
 
 ## 8. Upstream riscv-tests
 
-`rv32ui`, `rv32um`, `rv32ua`, `rv32uc`, `rv32mi`, `rv32uzba`, `rv32uzbb`, `rv32uzbc` and `rv32uzbs`: @RT1@ pass with
-`SECURE=1`, @RT0@ with `SECURE=0`.
+`rv32ui`, `rv32um`, `rv32ua`, `rv32uc`, `rv32mi`, `rv32uzba`, `rv32uzbb`, `rv32uzbc` and `rv32uzbs`: 109 / 110 pass with
+`SECURE=1`, 108 / 110 with `SECURE=0`.
 
 | Test | Reason |
 | :--- | :--- |
@@ -156,11 +170,38 @@ Equal cycle counts say nothing about power or electromagnetic side channels; the
 
 ## 9. Planted bugs
 
-@PLN@ bugs were planted, one at a time, in the parts that are new or changed:
+28 bugs were planted, one at a time, in the parts that are new or changed:
 
 | Planted bug | Found by |
 | :--- | :--- |
-@PLROWS@
+| CSR instruction goes directly to the next fetch: PMP masks one cycle old | `arch_test.S` |
+| TOR region without its lower bound | Spike, `arch_test.S` |
+| Decision about the first word of a straddling fetch overwritten during a wait state | Spike |
+| SC writes before the PMP decision counts | Spike |
+| Atomics need only read permission | Spike, `arch_test.S` |
+| First word of a misaligned access before the decision about the second | Spike, `arch_test.S` |
+| Fetch decision taken again after an ECC correction | Spike |
+| Misaligned atomic judged on an uncorrected address | Spike |
+| Return accepted with an empty shadow stack | `run_cfi.sh` |
+| Interrupt taken before the landing pad is checked | `run_cfi.sh`, `cfi_irq_test.S` |
+| Call on a full shadow stack moves the pointer | `run_cfi.sh` |
+| Landing pad still expected after a trap | `run_cfi.sh`, `cfi_irq_test.S` |
+| CLMULH equals CLMULR | Spike |
+| MINU and MAXU compare signed | Spike |
+| Reserved unary encoding accepted | Spike |
+| C.LH and C.LHU exchanged | Spike |
+| Mtval of a denied second word is the first address | Spike, `arch_test.S` |
+| Return target loses bit 1 | `run_cfi.sh`, `cfi_irq_test.S` |
+| CFIE can be cleared | `cfi_irq_test.S` |
+| MML: Machine mode executes outside all regions | Spike |
+| Locked rule does not bind Machine mode | Spike, `arch_test.S` |
+| Butterfly: reduction constant one too small | crypto vectors |
+| SHA-256: round constant one round late | crypto vectors |
+| Keccak: a write changes both halves of a lane | crypto vectors |
+| Aes32esmi: product with 2 without the reduction | Spike |
+| Time of the trap depends on a denied word | `arch_test.S` |
+| Return check without the upper half of the address | `run_cfi.sh` |
+| Load of a denied address reaches the bus | Spike, `run_cfi.sh` |
 
 ## 10. Reproducing the results
 
