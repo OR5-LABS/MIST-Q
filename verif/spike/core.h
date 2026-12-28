@@ -6,6 +6,7 @@
 #define CORE_PMP (SECURE ? 8 : 0)
 #define CORE_IRQ 1
 #define CORE_CSR 1
+#define CORE_FLIPS 1
 #define CORE_AHEAD 2   // words stored before the instruction retires
 #define ISA "rv32imac_zicsr_zifencei_zicntr_zicclsm_zcb_zba_zbb_zbc_zbs_zicond_zbkb_zknh_zkne"   // the core has the parts of Zbkb and Zknh that gen.h uses
 static const char *core_isa() { return SECURE ? ISA "_smepmp" : ISA; }

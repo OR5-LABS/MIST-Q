@@ -1,11 +1,11 @@
-// Verification top: the MIST-ES core with its memory ports, interrupts and RVFI trace exposed.
+// Verification top: the scalar core of MIST-Q with its memory ports, interrupts and RVFI trace exposed.
 // The memory and devices are modelled in vtop.cpp.
 module vtop #(
   parameter bit          SECURE   = 1'b0,
   parameter logic [31:0] RESET_PC = 32'h8000_0000
 )(
   input  wire        clk, rst,
-  output wire [31:0] imem_addr, input wire [31:0] imem_rdata,
+  output wire [31:0] imem_addr, output wire imem_en, input wire [31:0] imem_rdata,
   output wire [31:0] dmem_addr, output wire dmem_re, dmem_we, output wire [3:0] dmem_be,
   output wire [31:0] dmem_wdata, input wire [31:0] dmem_rdata,
   input  wire        irq_timer, irq_soft, irq_ext,
@@ -15,12 +15,14 @@ module vtop #(
   output wire [31:0] rvfi_mem_addr, rvfi_mem_wdata, rvfi_mem_rdata,
   output wire [3:0]  rvfi_mem_rmask, rvfi_mem_wmask
 );
-  mist_es_core #(.SECURE(SECURE), .RESET_PC(RESET_PC)) u_core (
-    .clk, .rst, .imem_addr, .imem_rdata, .dmem_addr, .dmem_re, .dmem_we, .dmem_be,
-    .dmem_wdata, .dmem_rdata, .irq_timer, .irq_soft, .irq_ext, .mem_stall(1'b0), .mem_req(),
+  mist_es_core #(.SECURE(SECURE), .XB(1'b1), .ZK(1'b1), .CFI(1'b1), .RESET_PC(RESET_PC)) u_core (
+    .clk, .rst, .imem_addr, .imem_en, .imem_rdata, .dmem_addr, .dmem_re, .dmem_we, .dmem_be,
+    .dmem_wdata, .dmem_rdata, .irq_timer, .irq_soft, .irq_ext, .mem_stall(1'b0),
     .retire_valid(), .retire_pc(), .retire_instr(), .retire_rd_we(), .retire_rd(), .retire_rd_val(),
     .dbg_haltreq(1'b0), .dbg_resumereq(1'b0), .dbg_halted(), .dbg_ar_valid(1'b0), .dbg_ar_write(1'b0),
-    .dbg_ar_csr(1'b0), .dbg_ar_regno(12'd0), .dbg_ar_wdata(32'd0), .dbg_ar_rdata(), .dbg_ar_done(),
+    .dbg_ar_csr(1'b0), .dbg_ar_regno(12'd0), .dbg_ar_wdata(32'd0), .dbg_ar_rdata(), .dbg_ar_done(), .wr_we(), .wr_rd(), .wr_val(),
+    .vec_active(), .vec_instr(), .vec_rs1(), .vec_rs2(), .vec_vs_off(), .vec_done(1'b0), .vec_trap(1'b0), .vec_cause(4'd0),
+    .vec_rd_we(1'b0), .vec_rd_val(32'd0), .vec_dirty(1'b0), .vec_addr(32'd0), .vec_re(1'b0), .vec_we(1'b0), .vec_wdata(32'd0),
     .rvfi_valid, .rvfi_order(), .rvfi_insn, .rvfi_trap, .rvfi_halt(), .rvfi_intr, .rvfi_mode, .rvfi_ixl(),
     .rvfi_rs1_addr(), .rvfi_rs2_addr(), .rvfi_rs1_rdata(), .rvfi_rs2_rdata(), .rvfi_rd_addr, .rvfi_rd_wdata,
     .rvfi_pc_rdata, .rvfi_pc_wdata, .rvfi_mem_addr, .rvfi_mem_rmask, .rvfi_mem_wmask,
