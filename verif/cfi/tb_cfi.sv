@@ -58,8 +58,8 @@ module tb_cfi #(parameter bit STALL = 1, FLIP = 0);
     if (d.c.take_irq) begin nirq++; if (on && pad_due) fail("interrupt before the landing pad was checked", d.c.pc); pad_due = 0; have_next = 0; end
     else if (d.c.state == 5'd0 && on && pad_due && d.c.irq_req) nwait++;
     if (d.cv) begin n++; retire(d.cpc, d.c.trap, d.cwe, d.crd, d.cval); end
-    // a wrong return can loop as long as the checks are off: after 3000 instructions in one snippet (x18) an interrupt ends it
-    if (x[18] != place) begin place <= x[18]; since <= 0; end else if (d.cv) since <= since + 1;
+    // a wrong return can loop as long as the checks are off: after 3000 instructions without a new snippet (x24) an interrupt ends it
+    if (x[24] != place) begin place <= x[24]; since <= 0; end else if (d.cv) since <= since + 1;
     irq[2] <= irq[2] ? !d.c.take_irq : (since > 3000); if (irq[2]) since <= 0;
     irq[1] <= irq[1] ? ($urandom_range(0, 30) != 0) && !d.c.take_irq : ($urandom_range(0, 60) == 0);
     if (d.wv && d.wa == 32'h2000_0000) begin
@@ -67,7 +67,7 @@ module tb_cfi #(parameter bit STALL = 1, FLIP = 0);
       else $display("DIFFERENT (%0d)", errors);
       $finish;
     end
-    if (n > 400000) begin $display("DIFFERENT (the program does not end)"); $finish; end
+    if (n > 1000000) begin $display("DIFFERENT (the program does not end)"); $finish; end
   end
   initial begin
     foreach (x[i]) x[i] = 0;

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """gen.py <seed> <snippets> <out.S>: random program for tb_cfi.sv: calls, returns and indirect jumps in every form, right and wrong.
-Every snippet ends at the next one: s2 holds its address, and the trap handler continues there if a return was refused."""
+A wrong return can also go back. s2 is the address of the next snippet, s8 the highest one so far: the trap handler continues there,
+also after the interrupt with which the bench ends a loop, so every program ends. If the checks were never switched on it runs twice."""
 import random, sys
 seed, n, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 R = random.Random(seed); L = []; lab = 0
@@ -33,7 +34,8 @@ body = L; L = []
 for _ in range(12): function()
 fs = L; L = body
 for i in range(n):
-    nx = new("n"); e(f"la s2, {nx}")
+    nx = new("n"); e(f"la s2, {nx}", "bgeu s8, s2, 1f", "mv s8, s2"); L.append("1:")
+    if i == 0: L.append("first:")
     if i == on: e("li a0, 0x400", R.choice(["csrs 0x747, a0", "csrw 0x747, a0"]))
     if R.random() < 0.1: e("csrci mstatus, 8", "c.nop", "csrsi mstatus, 8")
     filler(); f, link = R.choice(funcs); k = 7 if early and i < 4 else R.randrange(14)
@@ -52,7 +54,7 @@ for i in range(n):
     elif k == 12: e("la a0, 1f + 1", "jalr x0, 0(a0)"); L.append("1:"); pad(0.7)
     else: e("mv t0, s2", ".word 0x00029067" if R.random() < 0.5 else "jalr x0, 0(t0)")             # a return with a wrong funct3 is illegal
     L.append(f"{nx}:")
-e("la s2, _start2", "j _start2"); L.append("_start2:"); e("li sp, 0x80004000", "li t6, 0x20000000", "li a0, 1", "sw a0, 0(t6)", "1: j 1b")
+e("la s2, _start2", "j _start2"); L.append("_start2:"); e("csrr a0, 0x747", "slli a0, a0, 21", "bltz a0, 1f", "li a0, 0x400", "csrs 0x747, a0", "li s8, 0", "la a0, _start", "csrw mepc, a0", "li a0, 0x1880", "csrs mstatus, a0", "mret"); L.append("1:"); e("li sp, 0x80004000", "li t6, 0x20000000", "li a0, 1", "sw a0, 0(t6)", "1: j 1b")
 L += fs
 L.append("""    .balign 4
 trap:
@@ -67,13 +69,13 @@ trap:
     csrr s6, mscratch          # missing pad: run the instruction
     mret
 2:  li sp, 0x80004000
-    csrw mepc, s2              # anything else: the next snippet
-    li s6, 0x1800
+    csrw mepc, s8              # anything else: the next snippet
+    li s6, 0x1880
     csrs mstatus, s6
     csrr s6, mscratch
     mret
 3:  andi s6, s6, 8
-    bnez s6, 2b                # external interrupt: the bench found a loop (possible while the checks are off)
+    bnez s6, 2b                # external interrupt: the bench found a loop
     sw ra, -64(sp)             # software interrupt: calls a function, as real handlers do
     sw t1, -68(sp)
     la t1, 4f
