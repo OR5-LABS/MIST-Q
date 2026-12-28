@@ -3,15 +3,16 @@
 //
 // The MIST-ES core with SECURE=1 (User mode, 8-region PMP with Smepmp, control-flow
 // integrity, register file with error correction) and the security block
-// mist_q_pqc.sv, with simple memories for simulation.
+// mist_q_pqc.sv, with simple memories for simulation. All reads are synchronous: address in one
+// cycle, data in the next.
 //
 // Address map (family-consistent):  IMEM @0 · PQC @0x1000_0000 · tohost
 // @0x2000_0000 · DRAM @0x8000_0000.
 // ============================================================================
-`include "three_sipp_esr_pkg.sv"
+`include "mist_es_pkg.sv"
 
 module mist_q_soc
-  import three_sipp_esr_pkg::*;
+  import mist_es_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS = 8192,
   parameter int unsigned DRAM_WORDS = 8192,
@@ -35,29 +36,32 @@ module mist_q_soc
 
   logic [XLEN-1:0] imem_addr, imem_rdata;
   logic [XLEN-1:0] dmem_addr, dmem_wdata, dmem_rdata;
-  logic            dmem_re, dmem_we;
+  logic            imem_en, dmem_re, dmem_we;
   logic [3:0]      dmem_be;
 
-  // ---- secure core (SECURE=1: M/U + PMP + regfile ECC) ---------------------
-  mist_es_core #(.SECURE(1'b1)) u_core (
+  // ---- secure core: User mode, PMP, register file with ECC, B, crypto, control-flow integrity
+  mist_es_core #(.SECURE(1'b1), .XB(1'b1), .ZK(1'b1), .CFI(1'b1)) u_core (
     .clk(clk), .rst(rst),
-    .imem_addr(imem_addr), .imem_rdata(imem_rdata),
+    .imem_addr(imem_addr), .imem_en(imem_en), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
     .dmem_be(dmem_be), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
     .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
     .mem_stall(1'b0),
     .retire_valid(retire_valid), .retire_pc(retire_pc),
     .retire_instr(retire_instr), .retire_rd_we(retire_rd_we),
-    .retire_rd(retire_rd), .retire_rd_val(retire_rd_val),
+    .retire_rd(retire_rd), .retire_rd_val(retire_rd_val), .wr_we(), .wr_rd(), .wr_val(),
     // Debug Module unused in this RoT top (tie off)
     .dbg_haltreq(1'b0), .dbg_resumereq(1'b0), .dbg_halted(),
     .dbg_ar_valid(1'b0), .dbg_ar_write(1'b0), .dbg_ar_csr(1'b0),
     .dbg_ar_regno(12'h0), .dbg_ar_wdata(32'h0),
-    .dbg_ar_rdata(), .dbg_ar_done()
+    .dbg_ar_rdata(), .dbg_ar_done(),
+    // no vector unit
+    .vec_active(), .vec_instr(), .vec_rs1(), .vec_rs2(), .vec_vs_off(), .vec_done(1'b0), .vec_trap(1'b0), .vec_cause(4'd0),
+    .vec_rd_we(1'b0), .vec_rd_val(32'd0), .vec_dirty(1'b0), .vec_addr(32'd0), .vec_re(1'b0), .vec_we(1'b0), .vec_wdata(32'd0)
   );
 
   wire [$clog2(IMEM_WORDS)-1:0] imem_idx = imem_addr[$clog2(IMEM_WORDS)+1:2];
-  assign imem_rdata = imem[imem_idx];
+  always_ff @(posedge clk) if (imem_en) imem_rdata <= imem[imem_idx];
 
   // ---- security block at PQC_BASE: see mist_q_pqc.sv -------------------------
   wire        in_pqc = (dmem_addr[31:16] == PQC_BASE[31:16]);
@@ -75,9 +79,10 @@ module mist_q_soc
   wire in_imem = (dmem_addr < IMEM_WORDS*4);
   wire [$clog2(IMEM_WORDS)-1:0] imem_didx = dmem_addr[$clog2(IMEM_WORDS)+1:2];
 
-  assign dmem_rdata = in_dram ? dram[dram_idx]
-                    : in_pqc  ? pqc_rdata
-                    : in_imem ? imem[imem_didx] : 32'h0;
+  always_ff @(posedge clk)
+    if (dmem_re) dmem_rdata <= in_dram ? dram[dram_idx]
+                             : in_pqc  ? pqc_rdata
+                             : in_imem ? imem[imem_didx] : 32'h0;
 
   logic            tohost_we_r;
   logic [XLEN-1:0] tohost_r;

@@ -1,9 +1,8 @@
 // ============================================================================
 // mist_es_debug.sv — RISC-V External Debug (Debug Spec 0.13.2) for MIST-ES.
 //
-// Provides what PicoRV32 (only a partial/custom debug port) and a base SERV do
-// not ship by default: a *standard* Debug Transport Module (JTAG DTM) + Debug
-// Module (DM) that OpenOCD + GDB drive out of the box.
+// Provides a *standard* Debug Transport Module (JTAG DTM) + Debug Module (DM)
+// that OpenOCD + GDB drive out of the box.
 //
 //   JTAG TAP (IDCODE / DTMCS / DMI / BYPASS)
 //     └─ DMI  →  Debug Module registers

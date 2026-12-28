@@ -39,7 +39,6 @@ if [[ -z "$GCC" ]]; then
   exit 1
 fi
 
-VVP="${VVP:-vvp}"
 mkdir -p sim programs/build
 [ -x sim/tb_mist_q ] || bash build.sh > /dev/null || { echo "SECURITY: build.sh failed"; exit 1; }
 status=0
@@ -51,7 +50,7 @@ for t in upriv mml cfi; do
      ! "$PYTHON" shared/sw/bin2hex.py "programs/build/${t}.bin" "programs/build/${t}.hex" > /dev/null; then
     echo "SECURITY ${t}: FAIL (build error)"; status=1; continue
   fi
-  "$VVP" sim/tb_mist_q +IMEM="$(pwd)/programs/build/${t}.hex" | tee "sim/${t}.log"
+  sim/tb_mist_q +IMEM="$(pwd)/programs/build/${t}.hex" | tee "sim/${t}.log"
   if grep -q '^\[TB\] PASS' "sim/${t}.log" &&
      ! grep -qE '^\[TB\] (FAIL|TIMEOUT)' "sim/${t}.log"; then
     echo "SECURITY ${t}: PASS"

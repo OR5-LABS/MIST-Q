@@ -11,10 +11,7 @@
 //   0x0D0  W lo      ctrl   — write 1 (to the low word) starts a permutation
 //   0x0D8  R lo      status — bit0 = busy (1 while the 24-round f[1600] runs)
 //
-// Lane WRITES commit on EVERY half-word write: the untouched 32 bits of the
-// target lane are preserved by reading the inner core's current lane value
-// (k_rdata reflects the addressed lane combinationally). A low-half write
-// commits {current_high, wdata}; a high-half write commits {wdata, current_low}.
+// A write changes one 32-bit half of the lane; the inner core has an enable for each half.
 // Lane READS mux the low/high 32 bits out of the inner core's 64-bit rdata.
 // ============================================================================
 `default_nettype none
@@ -38,7 +35,7 @@ module mist_q_keccak32 (
 
   five_sipp_af_keccak u_keccak (
     .clk(clk), .rst(rst),
-    .addr(k_addr), .wdata(k_wdata), .we(k_we),
+    .addr(k_addr), .wdata(k_wdata), .we(k_we), .wh({is_high, !is_high}),
     .rdata(k_rdata), .busy(k_busy)
   );
 
@@ -49,27 +46,10 @@ module mist_q_keccak32 (
   wire        is_high = addr[2];               // +4 word within the lane
   wire        is_ctrl = (addr == 12'h0D0);     // ctrl low word
 
-  // The inner core's read path is purely combinational on `addr`. For a lane
-  // access we present k_addr = i*8 so k_rdata is the *current* 64-bit lane;
-  // this lets a half-word write preserve the other half.
-  always_comb begin
-    k_addr  = is_lane ? {4'h0, lane_i, 3'b000} : 12'h000;
-    k_wdata = 64'h0;
-    k_we    = 1'b0;
-    if (we) begin
-      if (is_lane) begin
-        k_addr  = {4'h0, lane_i, 3'b000};                 // inner lane = i*8
-        // preserve the untouched half from the current lane value
-        k_wdata = is_high ? {wdata,          k_rdata[31:0]}
-                          : {k_rdata[63:32], wdata};
-        k_we    = 1'b1;
-      end else if (is_ctrl) begin
-        k_addr  = 12'h100;                                 // inner ctrl register
-        k_wdata = {63'h0, wdata[0]};
-        k_we    = 1'b1;
-      end
-    end
-  end
+  // for a lane the inner address is i*8, for ctrl it is the inner ctrl register
+  assign k_addr  = is_ctrl ? 12'h100 : {4'h0, lane_i, 3'b000};
+  assign k_wdata = {wdata, wdata};
+  assign k_we    = we && (is_lane || is_ctrl);
 
   // ---- reads ---------------------------------------------------------------
   always_comb begin

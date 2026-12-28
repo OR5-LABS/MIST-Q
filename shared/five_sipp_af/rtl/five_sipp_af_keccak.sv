@@ -15,6 +15,7 @@ module five_sipp_af_keccak (
   input  logic [11:0] addr,
   input  logic [63:0] wdata,
   input  logic        we,
+  input  logic [1:0]  wh,        // halves of the lane to write: {high, low}
   output logic [63:0] rdata,
   output logic        busy
 );
@@ -118,7 +119,10 @@ module five_sipp_af_keccak (
       casez (addr)
         12'h100: if (wdata[0]) running <= 1'b1;
         12'h0??: begin
-          if (addr[7:3] < 5'd25) state[addr[7:3]] <= wdata;
+          if (addr[7:3] < 5'd25) begin
+            if (wh[0]) state[addr[7:3]][31:0]  <= wdata[31:0];
+            if (wh[1]) state[addr[7:3]][63:32] <= wdata[63:32];
+          end
         end
         default: ;
       endcase

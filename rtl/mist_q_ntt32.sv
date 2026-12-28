@@ -7,8 +7,8 @@
 //   res_b = (a - zeta*b) mod q   (canonical [0, q-1])
 // All operands/results are <= 12 bits, so unlike Keccak there is no 64-bit
 // lane splitting: each register maps to a single 32-bit word (low 12 bits
-// meaningful). The inner core's read path is purely combinational — results
-// settle in the same cycle after a/b/zeta are latched, so there is no busy.
+// meaningful). The results follow the operands after two register stages, sooner than
+// the core can read them, so there is no busy.
 //
 // Sub-block address map (offset within the NTT window):
 //   0x00 W  a        (low 12 bits latched)
@@ -27,6 +27,7 @@ module mist_q_ntt32 (
   input  logic [11:0] addr,     // offset within the NTT window
   input  logic [31:0] wdata,
   input  logic        we,       // 32-bit write strobe (one cycle)
+  input  logic        re,       // read strobe, for the check below only
   output logic [31:0] rdata
 );
 
@@ -41,6 +42,14 @@ module mist_q_ntt32 (
     .addr(n_addr), .wdata(n_wdata), .we(n_we),
     .rdata(n_rdata)
   );
+
+`ifndef SYNTHESIS
+  // a result read too early after an operand would be an old value
+  logic [1:0] recent;
+  always_ff @(posedge clk) recent <= rst ? 2'b00 : {recent[0], we};
+  wire early = re && (recent != 2'b00) && (addr[5:3] inside {3'd3, 3'd4, 3'd5});
+  always_ff @(posedge clk) if (!rst && early) $error("mist_q_ntt32: result read too early");
+`endif
 
   // Only the low 6 bits of the wrapper offset select the inner register.
   assign n_addr  = addr[5:0];

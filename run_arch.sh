@@ -6,11 +6,10 @@ set -uo pipefail
 cd "$(dirname "$0")"
 PRE=""; for p in ${RISCV_TC:+"$RISCV_TC/riscv-none-elf-"} riscv-none-elf- riscv64-unknown-elf- riscv64-elf-; do command -v "${p}gcc" > /dev/null && { PRE=$p; break; }; done
 [ -n "$PRE" ] || { echo "ERROR: RISC-V GCC not found."; exit 1; }
-G=shared/three_sipp_esr/rtl K=shared/mist_es/rtl; mkdir -p sim programs/build; status=0
-V="verilator --binary --timing -j 2 -fno-life -Wno-fatal -Wno-lint --timescale 1ns/1ps"
-CELLS="$G/three_sipp_esr_pkg.sv"; for m in alu regfile regfile_ecc muldiv csr rvc immgen branch decode pmp; do CELLS="$CELLS $G/three_sipp_esr_$m.sv"; done
+source rtl/files.sh; mkdir -p sim programs/build; status=0
+V="${VERILATOR:-verilator} --binary --timing -j 2 -fno-life -Wno-fatal -Wno-lint --timescale 1ns/1ps"
 for s in 0 1; do d=""; [ $s = 1 ] && d=-DMIST_ES_SECURE
-  $V $d --top-module tb_mist_es --Mdir sim/arch$s -I$G -I$K $CELLS $K/mist_es_core.sv $K/mist_es_debug.sv $K/mist_es_soc.sv tb/tb_mist_es.sv > sim/arch$s.log 2>&1 || { tail -20 sim/arch$s.log; exit 1; }
+  $V $d --top-module tb_mist_es --Mdir sim/arch$s -I$K $F $K/mist_es_debug.sv $K/mist_es_soc.sv tb/tb_mist_es.sv > sim/arch$s.log 2>&1 || { tail -20 sim/arch$s.log; exit 1; }
 done
 one(){ # name, SECURE, source, defines
   "${PRE}gcc" $4 -march=rv32imac_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,-Ttext=0 "sw/$3" -o "programs/build/$1.elf" && "${PRE}objcopy" -O binary -j .text "programs/build/$1.elf" "programs/build/$1.bin" &&

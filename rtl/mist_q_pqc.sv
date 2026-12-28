@@ -8,7 +8,8 @@
 //   0x008  RW mixer     mixes written words into a 32-bit value; not a cryptographic hash
 //   0x00C  W  mixer reset
 //   0x100  mist_q_keccak32   0x200  mist_q_ntt32   0x300  mist_q_aes   0x400  mist_q_sha256
-// Reads are combinational.
+// Reads are combinational; the SoC registers rdata together with the memories. The butterfly needs three
+// clock edges from the write of an operand to a read of the result, less than the core does.
 // ============================================================================
 module mist_q_pqc (
   input  logic        clk,
@@ -46,7 +47,7 @@ module mist_q_pqc (
   // ---- real Kyber (ML-KEM) NTT butterfly sub-block (verified Five-SIPP-AF core,
   //   32-bit wrapped). PQC_BASE + 0x200 window; selected when offset[11:8]==2.
   //   +0x00 W a · +0x08 W b · +0x10 W zeta · +0x18 R res_a · +0x20 R res_b ·
-  //   +0x28 R prod_mod · +0x30 R q(=3329). Single-cycle combinational reads.
+  //   +0x28 R prod_mod · +0x30 R q(=3329). Results three clock edges after an operand.
   wire         in_ntt   = (addr[11:8] == 4'h2);
   wire [11:0]  ntt_off  = {4'h0, addr[7:0]};
   wire [31:0]  ntt_rdata;
@@ -55,13 +56,13 @@ module mist_q_pqc (
     .clk(clk), .rst(rst),
     .addr(ntt_off),
     .wdata(wdata),
-    .we(we && in_ntt),
+    .we(we && in_ntt), .re(re && in_ntt),
     .rdata(ntt_rdata)
   );
 
   // ---- AES-128 (FIPS-197) block-cipher sub-block (new mist_q-owned module).
   //   PQC_BASE + 0x300 window; selected when offset[11:8] == 3.
-  //   Multi-cycle (fixed 12 cycles), DIT constant-time. See mist_q_aes.sv.
+  //   Multi-cycle (11 cycles), DIT constant-time. See mist_q_aes.sv.
   wire         in_aes  = (addr[11:8] == 4'h3);
   wire [11:0]  aes_off = {4'h0, addr[7:0]};
   wire [31:0]  aes_rdata;
@@ -78,7 +79,7 @@ module mist_q_pqc (
 
   // ---- SHA-256 (FIPS-180-4) compression sub-block (new mist_q-owned module).
   //   PQC_BASE + 0x400 window; selected when offset[11:8] == 4.
-  //   Multi-cycle (fixed 65 cycles), DIT constant-time. See mist_q_sha256.sv.
+  //   Multi-cycle (64 cycles), DIT constant-time. See mist_q_sha256.sv.
   wire         in_sha  = (addr[11:8] == 4'h4);
   wire [11:0]  sha_off = {4'h0, addr[7:0]};
   wire [31:0]  sha_rdata;

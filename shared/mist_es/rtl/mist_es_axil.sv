@@ -1,5 +1,5 @@
 // ============================================================================
-// mist_es_axil.sv — AXI4-Lite bus integration for MIST-ES (PicoRV32-style
+// mist_es_axil.sv — AXI4-Lite bus integration for MIST-ES (standard-bus
 // drop-in). Three modules:
 //   * mist_es_axil_master : wraps mist_es_core, turns its fetch/load/store
 //     requests into AXI4-Lite read/write transactions, and drives mem_stall
@@ -7,13 +7,13 @@
 //   * axil_bram_slave     : an AXI4-Lite slave with unified IMEM/DRAM + tohost.
 //   * mist_es_axil_soc    : connects master <-> slave over real AXI4-Lite wires.
 //
-// This closes the last PicoRV32 gap: the CPU now talks a standard bus.
+// This lets the core talk a standard bus and drop into any AXI4-Lite fabric.
 // ============================================================================
-`include "three_sipp_esr_pkg.sv"
+`include "mist_es_pkg.sv"
 
 // ---------------------------------------------------------------------------
 module mist_es_axil_master
-  import three_sipp_esr_pkg::*;
+  import mist_es_pkg::*;
 #( parameter logic [XLEN-1:0] RESET_PC = 32'h0 )
 ( input logic clk, rst,
   // AXI4-Lite master
@@ -25,58 +25,66 @@ module mist_es_axil_master
 
   // core <-> wrapper
   logic [31:0] imem_addr, imem_rdata, dmem_addr, dmem_wdata, dmem_rdata;
-  logic        dmem_re, dmem_we, mem_stall, mem_req;
+  logic        imem_en, dmem_re, dmem_we, mem_stall;
   logic [3:0]  dmem_be;
   logic        rv, rwe; logic [4:0] rrd; logic [31:0] rpc,rin,rval;
 
   mist_es_core #(.RESET_PC(RESET_PC)) u_core (
-    .clk(clk), .rst(rst), .imem_addr(imem_addr), .imem_rdata(imem_rdata),
+    .clk(clk), .rst(rst), .imem_addr(imem_addr), .imem_en(imem_en), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we), .dmem_be(dmem_be),
     .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
     .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
-    .mem_stall(mem_stall), .mem_req(mem_req),
+    .mem_stall(mem_stall),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rin),
     .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval) );
 
-  wire is_data  = dmem_re | dmem_we;
-  wire [31:0] acc_addr = is_data ? dmem_addr : imem_addr;
-
+  // The core presents an access for one cycle: a fetch, a load or a store, or a fetch together
+  // with the store before it. They are kept here and done one after the other, the store
+  // first; the core waits (mem_stall) until all are finished.
   typedef enum logic [2:0] { AX_IDLE, AX_AR, AX_R, AX_AW, AX_B } st_e;
   st_e st;
+  logic        f_pend, d_pend, d_write;       // fetch / data access still to do
+  logic [31:0] f_addr, d_addr, d_wdata;
+  logic [3:0]  d_be;
 
-  // address/data driven combinationally (core is held stable while mem_stall)
-  assign araddr = acc_addr;
-  assign awaddr = dmem_addr;
-  assign wdata  = dmem_wdata;
-  assign wstrb  = dmem_be;
+  assign araddr  = d_pend ? d_addr : f_addr;
+  assign awaddr  = d_addr;
+  assign wdata   = d_wdata;
+  assign wstrb   = d_be;
   assign arvalid = (st==AX_AR);
   assign awvalid = (st==AX_AW);
   assign wvalid  = (st==AX_AW);
   assign bready  = (st==AX_B);
   assign rready  = (st==AX_R);
-
-  // read data back to the core only on the completing cycle
-  wire done = (st==AX_R && rvalid) || (st==AX_B && bvalid);
-  assign imem_rdata = (st==AX_R) ? rdata : 32'h0;
-  assign dmem_rdata = (st==AX_R) ? rdata : 32'h0;
-  assign mem_stall  = mem_req && !done;
+  assign mem_stall = f_pend || d_pend;
 
   always_ff @(posedge clk) begin
-    if (rst) st <= AX_IDLE;
-    else unique case (st)
-      AX_IDLE: if (mem_req) st <= dmem_we ? AX_AW : AX_AR;
-      AX_AR:   if (arready) st <= AX_R;
-      AX_R:    if (rvalid)  st <= AX_IDLE;
-      AX_AW:   if (awready && wready) st <= AX_B;
-      AX_B:    if (bvalid)  st <= AX_IDLE;
-      default: st <= AX_IDLE;
-    endcase
+    if (rst) begin
+      st <= AX_IDLE; f_pend <= 1'b0; d_pend <= 1'b0;
+    end else begin
+      if (imem_en) begin f_pend <= 1'b1; f_addr <= imem_addr; end
+      if (dmem_re || dmem_we) begin
+        d_pend <= 1'b1; d_write <= dmem_we; d_addr <= dmem_addr; d_wdata <= dmem_wdata; d_be <= dmem_be;
+      end
+      unique case (st)
+        AX_IDLE: if (d_pend || f_pend) st <= (d_pend && d_write) ? AX_AW : AX_AR;
+        AX_AR:   if (arready) st <= AX_R;
+        AX_R:    if (rvalid) begin
+                   st <= AX_IDLE;
+                   if (d_pend) begin dmem_rdata <= rdata; d_pend <= 1'b0; end
+                   else        begin imem_rdata <= rdata; f_pend <= 1'b0; end
+                 end
+        AX_AW:   if (awready && wready) st <= AX_B;
+        AX_B:    if (bvalid) begin st <= AX_IDLE; d_pend <= 1'b0; end
+        default: st <= AX_IDLE;
+      endcase
+    end
   end
 endmodule
 
 // ---------------------------------------------------------------------------
 module axil_bram_slave
-  import three_sipp_esr_pkg::*;
+  import mist_es_pkg::*;
 #( parameter int IMEM_WORDS=8192, parameter int DRAM_WORDS=8192,
    parameter logic [31:0] DRAM_BASE=32'h8000_0000, parameter logic [31:0] TOHOST=32'h2000_0000 )
 ( input logic clk, rst,
@@ -132,7 +140,7 @@ endmodule
 
 // ---------------------------------------------------------------------------
 module mist_es_axil_soc
-  import three_sipp_esr_pkg::*;
+  import mist_es_pkg::*;
 ( input logic clk, rst, output logic [31:0] tohost, output logic tohost_we );
   logic [31:0] awaddr,wdata,araddr,rdata; logic [3:0] wstrb; logic [1:0] bresp,rresp;
   logic awvalid,awready,wvalid,wready,bvalid,bready,arvalid,arready,rvalid,rready;

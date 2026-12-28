@@ -64,6 +64,8 @@ module mist_q_sha256 (
 
   // ---- message schedule window: 16 rolling words --------------------------
   logic [31:0] w [0:15];      // sliding window of the last 16 schedule words
+  logic [31:0] hkw;           // h + K[round] + W[round], prepared in the cycle before the round
+  logic        fin;           // the cycle after the last round: add the initial value
   logic [31:0] a,b,c,d,e,f,g,h;
   logic [31:0] h0,h1,h2,h3,h4,h5,h6,h7;   // final digest
   logic [6:0]  round;         // 0..64
@@ -77,7 +79,6 @@ module mist_q_sha256 (
   // current schedule word W[t]: for t<16 it's the loaded message word (w[t]);
   // for t>=16 it is computed from the window. We keep the window so that at
   // round t the array holds W[t-16..t-1]; w[15] is W[t-1], w[0] is W[t-16].
-  logic [31:0] wt;            // schedule word consumed this round
   logic [31:0] s0m, s1m, w_new;
   always_comb begin
     // For the first 16 rounds we consume w[round] directly; but we implement a
@@ -86,7 +87,6 @@ module mist_q_sha256 (
     s0m   = rotr(w[1],7)  ^ rotr(w[1],18) ^ (w[1] >> 3);
     s1m   = rotr(w[14],17) ^ rotr(w[14],19) ^ (w[14] >> 10);
     w_new = w[0] + s0m + w[9] + s1m;
-    wt    = w[0];
   end
 
   // round compression combinational terms (use current a..h and wt)
@@ -94,7 +94,7 @@ module mist_q_sha256 (
   always_comb begin
     S1    = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
     ch    = (e & f) ^ ((~e) & g);
-    temp1 = h + S1 + ch + kconst(round[5:0]) + wt;
+    temp1 = hkw + S1 + ch;
     S0    = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
     maj   = (a & b) ^ (a & c) ^ (b & c);
     temp2 = S0 + maj;
@@ -103,11 +103,18 @@ module mist_q_sha256 (
   integer li;
   always_ff @(posedge clk) begin
     if (rst) begin
-      busy_r <= 1'b0; round <= 7'd0; dit_r <= 1'b0;
+      busy_r <= 1'b0; round <= 7'd0; dit_r <= 1'b0; fin <= 1'b0; hkw <= 32'h0;
       for (li=0; li<16; li=li+1) w[li] <= 32'h0;
       a<=0;b<=0;c<=0;d<=0;e<=0;f<=0;g<=0;h<=0;
       h0<=0;h1<=0;h2<=0;h3<=0;h4<=0;h5<=0;h6<=0;h7<=0;
     end else begin
+      // The digest is there one cycle after busy falls: before a load that follows the
+      // status read can see it.
+      fin <= 1'b0;
+      if (fin) begin
+        h0 <= IV0 + a; h1 <= IV1 + b; h2 <= IV2 + c; h3 <= IV3 + d;
+        h4 <= IV4 + e; h5 <= IV5 + f; h6 <= IV6 + g; h7 <= IV7 + h;
+      end
       // load message words while idle
       if (we && !busy_r && (addr[7:0] <= 8'h3C) && (addr[1:0]==2'b00)) begin
         w[addr[5:2]] <= wdata;
@@ -117,6 +124,7 @@ module mist_q_sha256 (
         a<=IV0; b<=IV1; c<=IV2; d<=IV3; e<=IV4; f<=IV5; g<=IV6; h<=IV7;
         round  <= 7'd0;
         busy_r <= 1'b1;
+        hkw    <= IV7 + kconst(6'd0) + w[0];
         dit_r  <= wdata[1];
         // w[] already holds the 16 message words; window is ready for round 0.
       end else if (busy_r) begin
@@ -129,20 +137,13 @@ module mist_q_sha256 (
         f <= e;
         g <= f;
         h <= g;
+        hkw <= g + kconst(round[5:0] + 6'd1) + w[1];
         // slide the schedule window: drop w[0], shift down, append new word.
         for (li=0; li<15; li=li+1) w[li] <= w[li+1];
         w[15] <= w_new;
 
         if (round == 7'd63) begin
-          // finalize: add compressed a..h (post-update) to the IV.
-          h0 <= IV0 + (temp1 + temp2);
-          h1 <= IV1 + a;
-          h2 <= IV2 + b;
-          h3 <= IV3 + c;
-          h4 <= IV4 + (d + temp1);
-          h5 <= IV5 + e;
-          h6 <= IV6 + f;
-          h7 <= IV7 + g;
+          fin    <= 1'b1;
           busy_r <= 1'b0;
         end
         round <= round + 7'd1;

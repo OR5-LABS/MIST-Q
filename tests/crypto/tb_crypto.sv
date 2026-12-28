@@ -8,7 +8,7 @@ module tb_crypto;
   mist_q_aes      u_a (.clk, .rst, .addr, .wdata, .we(we[0]), .rdata(ra), .busy(ba));
   mist_q_sha256   u_s (.clk, .rst, .addr, .wdata, .we(we[1]), .rdata(rs), .busy(bs));
   mist_q_keccak32 u_k (.clk, .rst, .addr, .wdata, .we(we[2]), .rdata(rk), .busy(bk));
-  mist_q_ntt32    u_n (.clk, .rst, .addr, .wdata, .we(we[3]), .rdata(rn));
+  mist_q_ntt32    u_n (.clk, .rst, .addr, .wdata, .we(we[3]), .re(1'b0), .rdata(rn));
   task wr(input int b, input [11:0] a, input [31:0] d); begin @(negedge clk); addr = a; wdata = d; we = 4'd1 << b; @(negedge clk); we = 0; end endtask
   task rd(input int b, input [11:0] a, output [31:0] d); begin @(negedge clk); addr = a; #1; d = b == 0 ? ra : b == 1 ? rs : b == 2 ? rk : rn; end endtask
   int cyc [0:2] = '{0, 0, 0}, num [0:3] = '{0, 0, 0, 0}, bad = 0;
@@ -33,10 +33,11 @@ module tb_crypto;
         start(2, 12'h0D0); for (int i = 0; i < 50; i++) begin rd(2, 12'(4*i), d); if (d !== t[32*i +: 32]) bad++; end
       end else begin
         r = $fscanf(fd, "%h %h %h %h %h", a, b, z, x, y); num[3]++; wr(3, 12'h00, 32'(a)); wr(3, 12'h08, 32'(b)); wr(3, 12'h10, 32'(z));
+        @(negedge clk);       // the result comes two cycles after the operand (the core needs three)
         rd(3, 12'h18, d); if (d !== 32'(x)) bad++; rd(3, 12'h20, d); if (d !== 32'(y)) bad++;
       end
     end
-    $display("AES-128 %0d blocks (%0d cycles), SHA-256 %0d (%0d), Keccak-f %0d (%0d), butterfly %0d", num[0], cyc[0], num[1], cyc[1], num[2], cyc[2], num[3]);
+    $display("AES-128 %0d blocks (%0d cycles), SHA-256 %0d (%0d), Keccak-f %0d (%0d), butterfly %0d (2)", num[0], cyc[0], num[1], cyc[1], num[2], cyc[2], num[3]);
     if (bad == 0 && num[0] > 1000 && num[1] > 400 && num[2] > 100 && num[3] > 10000) $display("CRYPTO: PASS"); else $display("CRYPTO: FAIL (%0d wrong)", bad);
     $finish;
   end

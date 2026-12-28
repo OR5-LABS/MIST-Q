@@ -5,20 +5,25 @@
 // Includes the RISC-V Debug Module + JTAG DTM (mist_es_debug). Drive the JTAG
 // pins from an external adapter (OpenOCD); tie tck/tms/tdi low if unused.
 // ============================================================================
-`include "three_sipp_esr_pkg.sv"
+`include "mist_es_pkg.sv"
 
 module mist_es_soc
-  import three_sipp_esr_pkg::*;
+  import mist_es_pkg::*;
 #(
-  parameter int unsigned IMEM_WORDS = 8192,
-  parameter int unsigned DRAM_WORDS = 8192,
+  parameter bit [31:0] IMEM_WORDS = 8192,
+  parameter bit [31:0] DRAM_WORDS = 8192,
+
+
   parameter logic [XLEN-1:0] DRAM_BASE   = 32'h8000_0000,
   parameter logic [XLEN-1:0] TOHOST_ADDR = 32'h2000_0000,
 `ifdef MIST_ES_SECURE
-  parameter bit SECURE = 1'b1     // -DSECURE -> User mode + PMP
+  parameter bit SECURE = 1'b1,    // -DMIST_ES_SECURE -> User mode + PMP
 `else
-  parameter bit SECURE = 1'b0     // default: minimal PicoRV32-class footprint
+  parameter bit SECURE = 1'b0,    // default: minimal machine-mode-only footprint
 `endif
+  parameter bit XB  = 1'b0,       // options of the core: bit manipulation, scalar crypto, control-flow integrity
+  parameter bit ZK  = 1'b0,
+  parameter bit CFI = 1'b0
 )(
   input  logic              clk,
   input  logic              rst,
@@ -41,7 +46,7 @@ module mist_es_soc
 
   logic [XLEN-1:0] imem_addr, imem_rdata;
   logic [XLEN-1:0] dmem_addr, dmem_wdata, dmem_rdata;
-  logic            dmem_re, dmem_we;
+  logic            imem_en, dmem_re, dmem_we;
   logic [3:0]      dmem_be;
 
   // ---- CLINT (timer + software interrupt) ----------------------------------
@@ -63,9 +68,9 @@ module mist_es_soc
 
   wire core_rst = rst | ndmreset;     // ndmreset resets the hart, not the DM
 
-  mist_es_core #(.SECURE(SECURE)) u_core (
+  mist_es_core #(.SECURE(SECURE), .XB(XB), .ZK(ZK), .CFI(CFI)) u_core (
     .clk(clk), .rst(core_rst),
-    .imem_addr(imem_addr), .imem_rdata(imem_rdata),
+    .imem_addr(imem_addr), .imem_en(imem_en), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
     .dmem_be(dmem_be), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
     .irq_timer(irq_timer_w), .irq_soft(irq_soft_w), .irq_ext(1'b0),
@@ -73,6 +78,7 @@ module mist_es_soc
     .retire_valid(retire_valid), .retire_pc(retire_pc),
     .retire_instr(retire_instr), .retire_rd_we(retire_rd_we),
     .retire_rd(retire_rd), .retire_rd_val(retire_rd_val),
+    .wr_we(), .wr_rd(), .wr_val(),
     .dbg_haltreq(dbg_haltreq), .dbg_resumereq(dbg_resumereq), .dbg_halted(dbg_halted),
     .dbg_ar_valid(dbg_ar_valid), .dbg_ar_write(dbg_ar_write), .dbg_ar_csr(dbg_ar_csr),
     .dbg_ar_regno(dbg_ar_regno), .dbg_ar_wdata(dbg_ar_wdata),
@@ -93,7 +99,7 @@ module mist_es_soc
   );
 
   wire [$clog2(IMEM_WORDS)-1:0] imem_idx = imem_addr[$clog2(IMEM_WORDS)+1:2];
-  assign imem_rdata = imem[imem_idx];
+  always_ff @(posedge clk) if (imem_en) imem_rdata <= imem[imem_idx];     // synchronous read
 
   wire in_dram = (dmem_addr >= DRAM_BASE) && (dmem_addr < DRAM_BASE + DRAM_WORDS*4);
   wire [$clog2(DRAM_WORDS)-1:0] dram_idx =
@@ -109,9 +115,10 @@ module mist_es_soc
         (dmem_addr[15:0]==16'h4004) ? mtimecmp_hi      :
         (dmem_addr[15:0]==16'hBFF8) ? mtime_lo         :
         (dmem_addr[15:0]==16'hBFFC) ? mtime_hi         : 32'h0;
-  assign dmem_rdata = in_dram  ? dram[dram_idx] :
-                      in_clint ? clint_rdata :
-                      in_imem  ? imem[imem_didx] : 32'h0;
+  always_ff @(posedge clk)
+    if (dmem_re) dmem_rdata <= in_dram  ? dram[dram_idx] :
+                               in_clint ? clint_rdata :
+                               in_imem  ? imem[imem_didx] : 32'h0;
 
   logic            tohost_we_r;
   logic [XLEN-1:0] tohost_r;

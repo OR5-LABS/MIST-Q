@@ -17,6 +17,10 @@
 //   0x20 R   res_b   = (a - zeta·b) mod q
 //   0x28 R   prod_mod = (zeta·b) mod q
 //   0x30 R   q       (constant = 3329)
+//
+// The product and its reduction end in registers: a result is right from the third clock edge
+// after the edge that writes the last operand. A read before that returns an old value.
+// (The MIST-Q core needs at least three cycles from a store to the read of the next load.)
 // ============================================================================
 
 `default_nettype none
@@ -46,17 +50,25 @@ module five_sipp_af_ntt (
     end
   end
 
-  logic [23:0] prod;
-  logic [11:0] prod_mod;
-  logic [12:0] sum_pre;
-  logic [11:0] res_a, res_b;
+  // Barrett reduction: t = floor(prod * 5039 / 2^24) is the quotient or one less, so the
+  // remainder r is below 2 q. 5039 = floor(2^24 / 3329). Checked for all products below q^2.
+  logic [23:0] prod_q;
+  logic [12:0] r_q;                       // zeta * b mod q, or q more
+  wire  [36:0] pm = prod_q * 13'd5039;
+  wire  [12:0] t  = pm[36:24];
+  wire  [12:0] tq = {t[0], 12'd0} - {t[3:0], 9'd0} - {t[4:0], 8'd0} + t;      // t * 3329, low 13 bits
+  always_ff @(posedge clk) begin
+    prod_q <= zeta_r * b_r;
+    r_q    <= prod_q[12:0] - tq;
+  end
 
-  assign prod     = zeta_r * b_r;
-  assign prod_mod = prod % Q;
-  assign sum_pre  = a_r + prod_mod;
-  assign res_a    = (sum_pre >= {1'b0, Q}) ? sum_pre[11:0] - Q : sum_pre[11:0];
-  // res_b = (a + q - prod_mod) mod q
-  assign res_b    = (a_r >= prod_mod) ? (a_r - prod_mod) : (a_r + Q - prod_mod);
+  wire  [12:0] r_s      = r_q - {1'b0, Q};
+  wire  [11:0] prod_mod = r_s[12] ? r_q[11:0] : r_s[11:0];
+  wire  [12:0] sum      = {1'b0, a_r} + {1'b0, prod_mod};
+  wire  [13:0] sum_s    = {1'b0, sum} - {2'b0, Q};
+  wire  [11:0] res_a    = sum_s[13] ? sum[11:0] : sum_s[11:0];
+  wire  [12:0] dif      = {1'b0, a_r} - {1'b0, prod_mod};
+  wire  [11:0] res_b    = dif[12] ? dif[11:0] + Q : dif[11:0];
 
   always_comb begin
     case (addr[5:3])

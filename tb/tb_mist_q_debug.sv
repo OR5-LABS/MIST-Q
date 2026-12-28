@@ -29,7 +29,7 @@ module tb_mist_q_debug;
   logic [31:0] tohost; logic tohost_we;
   logic        rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  mist_es_soc dut (
+  mist_es_soc #(.XB(1'b1), .ZK(1'b1), .CFI(1'b1)) dut (
     .clk(clk), .rst(rst), .tck(tck), .tms(tms), .tdi(tdi), .tdo(tdo),
     .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),

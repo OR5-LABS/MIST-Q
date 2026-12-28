@@ -38,7 +38,8 @@ module tb_mist_es;
 
   mist_es_soc #(
     .IMEM_WORDS(`IMEM_WORDS),
-    .DRAM_WORDS(`DRAM_WORDS)
+    .DRAM_WORDS(`DRAM_WORDS),
+    .XB(1'b1), .ZK(1'b1), .CFI(1'b1)      // the configuration of MIST-Q (CFI needs SECURE)
   ) dut (
     .clk(clk), .rst(rst),
     .tck(1'b0), .tms(1'b0), .tdi(1'b0), .tdo(),
