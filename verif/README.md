@@ -6,10 +6,11 @@ not a full verification. The comparison with Spike uses random programs. Results
 
 | Path | Purpose |
 |---|---|
-| `tb/` | The MIST-ES core of MIST-Q with a 16 MB RAM and test devices, an ELF loader and an instruction trace |
+| `tb/` | The scalar core of MIST-Q with a 16 MB RAM and test devices, an ELF loader and an instruction trace |
 | `act/mkconfig.py` | Describes the core to the test suite: the list of its architectural choices |
 | `act/run.sh` | Runs every compiled test and counts the results |
 | `spike/` | Random programs on the core and on Spike, compared after every instruction |
+| `cfi/` | Random calls, returns and jumps, and a model of the control-flow checks; `run_cfi.sh` uses them |
 
 The suite itself is not copied here. Needed: riscv-arch-test
 `ff048d2af0f435591255c37d2cd07a2f4b2b7c26` with its Python packages in an active virtual

@@ -3,7 +3,7 @@
 MIST-Q combines the MIST-ES core (RV32IMACB with Zicsr, Zifencei, Zicntr, Zbc, Zcb, Zicond, Zkne and
 SHA-256 instructions, Machine and User mode, 8 PMP regions with Smepmp, control-flow integrity) with
 units for Keccak-f[1600], the ML-KEM butterfly, AES-128 and SHA-256. All results below belong to RTL
-commit `5063d38`. Simulators: Verilator 5.036 and Icarus Verilog 12.
+commit `@COMMIT@`. Simulator: Verilator 5.036.
 
 ## 1. Summary
 
@@ -11,22 +11,26 @@ The core in MIST-Q is always built with `SECURE=1`. The same source with `SECURE
 
 | Method | MIST-Q (`SECURE=1`) | `SECURE=0` |
 | :--- | :--- | :--- |
-| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference) | **275 / 275** | **194 / 194** |
-| Random programs compared with Spike | 2,287,482 instructions, 0 differences | 2,000,000 instructions, 0 differences |
-| The same with random memory wait states | 541,908 instructions, 0 differences | 500,000 instructions, 0 differences |
-| Upstream `riscv-tests` (`d11abcf`) | 109 / 110 | 108 / 110 |
+| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference) | **@ACT1@** | **@ACT0@** |
+| Random programs compared with Spike | @SP10@ instructions, 0 differences | @SP00@ instructions, 0 differences |
+| The same with random memory wait states | @SP11@ instructions, 0 differences | @SP01@ instructions, 0 differences |
+| The same with wait states and single-bit errors in the register file | @SPF@ instructions, 0 differences | – |
+| Random calls, returns and indirect jumps compared with a model of the control-flow checks | @CFI@ instructions, 0 differences | – |
+| Upstream `riscv-tests` (`d11abcf`) | @RT1@ | @RT0@ |
 | Formal proof of the PMP access rules | proved, 8 regions | – |
 | Crypto units, known and random vectors | 11,820 vectors, 0 wrong | |
+| Planted bugs found | @PL@ | |
 
 ## 2. Repository regression
 
 `./run_tests.sh` compares the exit code and the number of PASS and FAIL lines of every script with
-`tests/expected.txt`. All 5 scripts pass.
+`tests/expected.txt`. All 6 scripts pass.
 
 | Script | What it checks | PASS lines |
 | :--- | :--- | :---: |
 | `build.sh` | Smoke program on the SoC: one or two known vectors on every crypto unit, PRNG, equal cycle counts for different inputs | 1 |
 | `run_arch.sh` | Privileged rules, atomics, control-flow integrity with interrupts, all crypto vectors (tables below) | 4 |
+| `run_cfi.sh` | 24 random programs with right and wrong calls, returns and indirect jumps, against a model (section 5) | 1 |
 | `run_debug.sh` | JTAG debugging: halt, resume, register, CSR and memory access; a single step ends at the trap handler if the instruction traps, and takes no pending interrupt; `dcsr.prv` | 2 |
 | `run_rvfi.sh` | Consistency of the retirement trace | 2 |
 | `security.sh` | User mode cannot access Machine CSRs or execute `MRET`; Machine Mode Lockdown; control-flow integrity | 6 |
@@ -85,56 +89,83 @@ instructions, compressed code, misaligned accesses, User mode, PMP changes, and 
 
 | Run | Instructions | In User mode | Traps | Interrupts | Differences |
 | :--- | ---: | ---: | ---: | ---: | :---: |
-| `SECURE=1` | 2,287,482 | 70,806 | 90,249 | 192,198 | 0 |
-| `SECURE=1`, random wait states | 541,908 | 18,106 | 23,339 | 42,056 | 0 |
-| `SECURE=0` | 2,000,000 | – | 41,761 | 179,559 | 0 |
-| `SECURE=0`, random wait states | 500,000 | – | 10,374 | 40,210 | 0 |
+@SPROWS@
+
+In the run with register errors the bench changes one bit of a stored code word every 13 cycles on average, or restores it. The core corrected
+its operands and repeated an instruction @FIXES@ times.
 
 The bench accepts behaviour that the specification leaves open and counts each case; the counts are in the log.
 Control-flow integrity was off in these runs, because Spike does not have it.
 
-## 5. Formal proof of the PMP access rules
+## 5. Control-flow integrity against a model
+
+`verif/cfi/gen.py` writes random programs with calls, returns and indirect jumps in every form: right ones, forged and shifted return addresses, returns without a
+call, missing landing pads, traps at a landing pad, up to 70 nested calls. `verif/cfi/tb_cfi.sv` contains a model of the rules in the README, written without the RTL. It
+follows the retirement trace and says for every instruction whether it must trap with cause 18, with which `mtval`, and where it goes. Interrupts come at random moments; half of
+the programs run with wait states and register errors.
+
+| | |
+| :--- | ---: |
+@CFIROWS@
+| Differences | 0 |
+
+## 6. Formal proof of the PMP access rules
 
 `tests/formal/pmp_access.sh` proves with k-induction, for 8 regions and for any program, any rules, any
 `mseccfg`, any interrupts, wait states and debugger actions:
 
 - an access fault is reported exactly when the rules deny a word of the access, with the right cause;
 - a denied fetch, load, store or atomic makes no access on the data bus;
-- an instruction that traps writes no register, and a denied one changes no CSR.
+- an instruction that traps writes no register, and a denied one changes no CSR and does not choose the next instruction address;
+- the decision used for an access is the one about its own address and the current rules, although comparison and decision are in different cycles;
+- the time from a denied fetch to its trap does not depend on the bits of the denied word.
+
+The instruction memory is read while a fetch address is checked, as in the earlier version; the proof shows that the word has no effect. The data bus has no access
+before the decision.
 
 The rules in the proof are written separately from the RTL. The product of the multiplier is replaced
 by an arbitrary value, because no property depends on it.
 
-## 6. Crypto units
+## 7. Crypto units
 
 `tests/crypto/tb_crypto.sv` drives the register interface of every unit and compares with
 `tests/crypto/vectors.txt`, which `tests/crypto/gen.py` creates. It also checks that a unit needs the
 same number of cycles for every input.
+
 
 | Unit | Vectors | Reference | Cycles |
 | :--- | ---: | :--- | :---: |
 | AES-128 encryption | 1,005 | FIPS 197 and SP 800-38A examples; random blocks from OpenSSL | 11 |
 | SHA-256, one block | 449 | Messages of 0 to 55 bytes, hashlib | 64 |
 | Keccak-f[1600] | 182 | Every permutation of 75 SHA3-256, SHA3-512 and SHAKE128 hashes, checked against hashlib | 24 |
-| ML-KEM butterfly | 10,184 | All 128 constants of FIPS 203, corner cases, random values | 0 |
+| ML-KEM butterfly | 10,184 | All 128 constants of FIPS 203, corner cases, random values | 2 |
 
 Equal cycle counts say nothing about power or electromagnetic side channels; these were not measured.
 
-## 7. Upstream riscv-tests
+## 8. Upstream riscv-tests
 
-`rv32ui`, `rv32um`, `rv32ua`, `rv32uc`, `rv32mi`, `rv32uzba`, `rv32uzbb`, `rv32uzbc` and `rv32uzbs`: 109 / 110 pass with
-`SECURE=1`, 108 / 110 with `SECURE=0`.
+`rv32ui`, `rv32um`, `rv32ua`, `rv32uc`, `rv32mi`, `rv32uzba`, `rv32uzbb`, `rv32uzbc` and `rv32uzbs`: @RT1@ pass with
+`SECURE=1`, @RT0@ with `SECURE=0`.
 
 | Test | Reason |
 | :--- | :--- |
 | `rv32mi/breakpoint` | Tests trigger registers, which this core does not have |
 | `rv32mi/pmpaddr` | Tests PMP, which `SECURE=0` does not have |
 
-## 8. Reproducing the results
+## 9. Planted bugs
+
+@PLN@ bugs were planted, one at a time, in the parts that are new or changed:
+
+| Planted bug | Found by |
+| :--- | :--- |
+@PLROWS@
+
+## 10. Reproducing the results
 
 ```bash
-./run_tests.sh                          # section 2, needs Icarus Verilog, Verilator and a RISC-V GCC
-tests/formal/pmp_access.sh <work dir>   # section 5, needs yosys with slang and Boolector
+./run_tests.sh                          # section 2, needs Verilator and a RISC-V GCC
+SEEDS=400 FIRST=1000 ./run_cfi.sh       # section 5
+tests/formal/pmp_access.sh <work dir>   # section 6, needs yosys with slang and Boolector
 ```
 
 Architecture tests and the comparison with Spike: [verif/README.md](verif/README.md).
