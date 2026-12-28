@@ -357,7 +357,7 @@ module mist_es_core
   wire             pmp_fault;
   wire             fetching = (state==S_FETCH) || (state==S_FETCH2);
   logic            if_den1;                  // the first word of a straddling instruction is denied
-  logic            if_second;                // the second word of the access is the denied one, or the last one checked
+  logic            if_second;                // the second word is the last one checked; it is the denied one if if_den1 = 0
   generate if (SECURE) begin : g_pmp
     mist_es_pmp #(.NPMP(NPMP)) u_pmp (
       .clk(clk), .cfg(pmpcfg_w[8*NPMP-1:0]), .addrreg(pmpaddr_w[32*NPMP-1:0]),
@@ -490,11 +490,12 @@ module mist_es_core
   logic            tr_ret;             // cause 18: a wrong return address
   logic [4:0]      tr_cause;
   // mtval: the denied part of an access; the instruction; the address of an EBREAK
+  wire            tr_second = if_second && !if_den1;
   wire [XLEN-1:0] tr_tval = (tr_irq || tr_cause[3])            ? 32'b0 :                 // interrupt, ECALL
                             (HAS_CFI && tr_cause[4])           ? {30'd0, tr_ret, !tr_ret} :
                             (tr_cause[3:0] == CAUSE_ILLEGAL)   ? instr :
-                            (tr_cause[3:0] == CAUSE_BREAKPOINT || (tr_cause[3:0] == 4'd1 && !if_second)) ? pc :
-                                                                 {ea_q[XLEN-1:2], (if_second && tr_cause[0]) ? 2'b00 : ea_q[1:0]};
+                            (tr_cause[3:0] == CAUSE_BREAKPOINT || (tr_cause[3:0] == 4'd1 && !tr_second)) ? pc :
+                                                                 {ea_q[XLEN-1:2], (tr_second && tr_cause[0]) ? 2'b00 : ea_q[1:0]};
   logic [XLEN-1:0] mtvec_w, mepc_w;
   logic [XLEN-1:0] next_pc;           // PC after the instruction (set below)
   wire             irq_req;
@@ -701,13 +702,15 @@ module mist_es_core
             state <= S_FETCH2;
           end
         end
-        S_FETCH2: if (!mem_stall) begin
-          instr     <= c_instr32;
-          if (SECURE) begin                  // the decision about the first word; the second one is compared now
-            if_den1 <= pmp_fault; if_second <= !pmp_fault; ea_q <= {ea_next, 2'b00};
+        S_FETCH2: begin
+          // The decision about the first word is there in the first cycle only: the second word is compared now.
+          if (SECURE && !if_second) begin if_den1 <= pmp_fault; if_second <= 1'b1; end
+          if (!mem_stall) begin
+            instr     <= c_instr32;
+            if (SECURE) ea_q <= {ea_next, 2'b00};     // for mtval
+            instr_len <= 3'd4;
+            state     <= S_EXEC;
           end
-          instr_len <= 3'd4;
-          state     <= S_EXEC;
         end
         S_EXEC: begin
           if (!if_fault) ea_q <= ea_sum;       // else it may be the denied fetch address, for mtval
