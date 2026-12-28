@@ -26,10 +26,10 @@
 `default_nettype none
 
 module five_sipp_af_ntt (
-  input  logic        clk, rst,
-  input  logic [5:0]  addr,        // 64-byte window
-  input  logic [63:0] wdata,
-  input  logic        we,
+  input  wire logic        clk, rst,
+  input  wire logic [5:0]  addr,        // 64-byte window
+  input  wire logic [63:0] wdata,
+  input  wire logic        we,
   output logic [63:0] rdata
 );
 

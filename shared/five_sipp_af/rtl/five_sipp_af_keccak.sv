@@ -11,11 +11,11 @@
 `default_nettype none
 
 module five_sipp_af_keccak (
-  input  logic        clk, rst,
-  input  logic [11:0] addr,
-  input  logic [63:0] wdata,
-  input  logic        we,
-  input  logic [1:0]  wh,        // halves of the lane to write: {high, low}
+  input  wire logic        clk, rst,
+  input  wire logic [11:0] addr,
+  input  wire logic [63:0] wdata,
+  input  wire logic        we,
+  input  wire logic [1:0]  wh,        // halves of the lane to write: {high, low}
   output logic [63:0] rdata,
   output logic        busy
 );

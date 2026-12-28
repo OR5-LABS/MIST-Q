@@ -22,12 +22,12 @@
 `default_nettype none
 
 module mist_q_ntt32 (
-  input  logic        clk,
-  input  logic        rst,
-  input  logic [11:0] addr,     // offset within the NTT window
-  input  logic [31:0] wdata,
-  input  logic        we,       // 32-bit write strobe (one cycle)
-  input  logic        re,       // read strobe, for the check below only
+  input  wire logic        clk,
+  input  wire logic        rst,
+  input  wire logic [11:0] addr,     // offset within the NTT window
+  input  wire logic [31:0] wdata,
+  input  wire logic        we,       // 32-bit write strobe (one cycle)
+  input  wire logic        re,       // read strobe, for the check below only
   output logic [31:0] rdata
 );
 

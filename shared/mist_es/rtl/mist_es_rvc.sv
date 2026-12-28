@@ -231,7 +231,7 @@ endmodule
 // zero1 / zero2: the operand is x0, whatever the number says. (C.ZEXT.H gives another rs2 than its
 // expansion ZEXT.H, which has x0 there and does not use it.)
 module mist_es_rsel (
-  input  logic [31:0] w,        // instruction at bit 0
+  input  wire logic [31:0] w,        // instruction at bit 0
   output logic [4:0]  rs1,
   output logic [4:0]  rs2,
   output logic        zero1,

@@ -44,7 +44,7 @@ for i in range(n):
     elif k == 4: e(f"la t1, {f}", "c.jalr t1" if link == "ra" else "jalr t0, 0(t1)")
     elif k == 5: e(f"la t1, {f}", "mv ra, s2", "mv t0, s2", R.choice(["c.jr t1", "jr t1"]))                 # a jump: the return then has no call
     elif k == 6: t = new("t"); e(f"la t1, {t}", "jr t1", ".balign %d" % R.choice([2, 4]), "c.nop"); L.append(f"{t}:"); pad(0.6); filler()
-    elif k == 7: e("mv ra, s2", "ret")                                     # a return without a call
+    elif k == 7: e("mv ra, s2" if not early or R.random() < 0.5 else "li ra, 0", "ret")      # a return without a call; 0 is what an unused stack entry holds
     elif k == 8:                                                         # nesting, sometimes deeper than the stack
         d = R.choice([3, 20, 63, 64, 65, 70]); g, h = new("g"), new("h"); e(f"li s4, {d}", "mv s5, sp", f"jal ra, {g}", f"j {h}"); L.append(f"{g}:")
         e("addi sp, sp, -4", "sw ra, 0(sp)", "addi s4, s4, -1", f"beqz s4, 1f", f"jal ra, {g}"); L.append("1:"); e("lw ra, 0(sp)", "addi sp, sp, 4", "ret"); L.append(f"{h}:"); e("mv sp, s5")

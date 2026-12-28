@@ -32,11 +32,11 @@
 `default_nettype none
 
 module mist_q_aes (
-  input  logic        clk,
-  input  logic        rst,
-  input  logic [11:0] addr,     // offset within the AES window
-  input  logic [31:0] wdata,
-  input  logic        we,       // 32-bit write strobe (one cycle)
+  input  wire logic        clk,
+  input  wire logic        rst,
+  input  wire logic [11:0] addr,     // offset within the AES window
+  input  wire logic [31:0] wdata,
+  input  wire logic        we,       // 32-bit write strobe (one cycle)
   output logic [31:0] rdata,
   output logic        busy
 );
