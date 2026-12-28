@@ -52,6 +52,8 @@ The core in MIST-Q is always built with `SECURE=1`. The same source with `SECURE
 | 18, 19, 20 | In User mode: interrupts are enabled whatever `mstatus.MIE` says, `mstatus.TW` applies, counters are not readable |
 | 21 | `LR`, `SC` and the other atomics fault on a word that is denied, or read-only for those that write |
 | 22 | Misaligned atomics trap |
+| 24 | A new PMP rule applies to the instruction directly after the CSR write |
+| 25 | The time of the trap for a denied instruction word does not depend on the bits of the word |
 | 23 | `SC` succeeds once after `LR`, and fails after a store or a trap |
 
 `sw/cfi_irq_test.S` enables control-flow integrity and checks that calls and returns in every form are

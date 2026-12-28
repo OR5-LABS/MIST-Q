@@ -20,6 +20,12 @@
     or   s11, s11, t5
 77:
 .endm
+.macro CHECKR n, reg, reg2       // the same with a register
+    beq  \reg, \reg2, 77f
+    li   t5, 1 << (\n + 1)
+    or   s11, s11, t5
+77:
+.endm
 .macro TRAPS n, count, cause, code   // \code must trap \count times with \cause, skipping the instruction
     li   s5, 0
     li   s7, 0
@@ -320,6 +326,46 @@ user20: rdcycle a0
     FAULTS 22, 4, BUF+0x12, "lr.w a0, (a4)"
     FAULTS 22, 6, BUF+0x12, "amoor.w a0, a1, (a4)"
     FAULTS 22, 6, BUF+0x12, "sc.w a0, a1, (a4)"
+
+    // 24: a rule applies to the instruction after the CSR write that makes it: rule 2 (L, NAPOT, nothing
+    // allowed) covers the write itself and the word after it
+    la   t0, new24
+    srli t0, t0, 2
+    csrw pmpaddr2, t0             // 8 bytes
+    li   t0, 0x980000
+    la   s6, 1f
+    li   s5, 0
+    j    new24
+    .balign 8
+new24: csrs pmpcfg0, t0
+    j    2f
+2:  li   s5, 9
+1:  CHECK 24, s5, 1
+    CHECK 24, s2, 1
+    CHECKA 24, s3, new24 + 4
+
+    // 25: the time of the trap for a denied word at an odd halfword does not depend on its bits (rule 3 denies `secret`)
+    la   t0, secret
+    srli t0, t0, 2
+    ori  t0, t0, 1
+    csrw pmpaddr3, t0             // 16 bytes
+    li   t0, 0x98000000
+    csrs pmpcfg0, t0
+    la   s6, 1f
+    la   a2, secret + 2           // looks like a compressed instruction
+    li   a5, 0
+3:  mv   a4, a5
+    csrr a0, mcycle
+    jr   a2
+1:  csrr a1, mcycle
+    sub  a5, a1, a0
+    CHECK 25, s2, 1
+    CHECKR 25, s3, a2
+    la   t0, secret + 6           // like the first half of a 32-bit one
+    beq  a2, t0, 4f
+    mv   a2, t0
+    j    3b
+4:  CHECKR 25, a4, a5
 #endif
 
     // 23: LR / SC: succeeds once; fails without a reservation, after a store and after a trap
@@ -386,6 +432,8 @@ mulh: mul a0, a1, a2
     .balign 4
 badiv: div a3, a1, a2
     j    mulback
+    .balign 16
+secret: .half 0x0001, 0x0001, 0x0001, 0x0013, 0x0001, 0x0001, 0x0001, 0x0001
     .option rvc
     .balign 4
     c.nop
