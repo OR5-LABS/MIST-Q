@@ -27,7 +27,7 @@ def function():
     elif kind == 7: e(f"la {link}, {R.choice(funcs)[0]}", f"jr {link}")       # a return to a function
     else: e(f"xori {link}, {link}, {1 << R.randrange(1, 11)}", f"jr {link}")       # one wrong bit
 L.append('    .option norelax\n    .section .text.init, "ax"\n    .globl _start\n_start:')
-e("li sp, 0x80004000", "la a0, trap", "csrw mtvec, a0", "csrwi mie, 8", "li a1, 5", "li s0, 0x1fff", "slli s0, s0, 19", "csrw pmpaddr0, s0", "li a0, -1", "csrw pmpaddr0, a0", "csrwi pmpcfg0, 0x1f")
+e("li sp, 0x80004000", "la a0, trap", "csrw mtvec, a0", "li a0, 0x808", "csrw mie, a0", "csrsi mstatus, 8", "li a1, 5", "li s0, 0x1fff", "slli s0, s0, 19", "csrw pmpaddr0, s0", "li a0, -1", "csrw pmpaddr0, a0", "csrwi pmpcfg0, 0x1f")
 on = R.randrange(n // 4 + 1)
 body = L; L = []
 for _ in range(12): function()
@@ -35,7 +35,7 @@ fs = L; L = body
 for i in range(n):
     nx = new("n"); e(f"la s2, {nx}")
     if i == on: e("li a0, 0x400", R.choice(["csrs 0x747, a0", "csrw 0x747, a0"]))
-    if R.random() < 0.1: e(R.choice(["csrsi mstatus, 8", "csrci mstatus, 8"]))
+    if R.random() < 0.1: e("csrci mstatus, 8", "c.nop", "csrsi mstatus, 8")
     filler(); f, link = R.choice(funcs); k = R.randrange(14)
     if k in (0, 1): e(f"jal {link}, {f}")
     elif k in (2, 3): e(f"la t1, {f}", f"jalr {link}, 0(t1)")
@@ -58,7 +58,7 @@ L.append("""    .balign 4
 trap:
     csrw mscratch, s6
     csrr s6, mcause
-    bltz s6, 3f                # interrupt: calls a function, as real handlers do
+    bltz s6, 3f
     addi s6, s6, -18
     bnez s6, 2f
     csrr s6, mtval
@@ -72,7 +72,9 @@ trap:
     csrs mstatus, s6
     csrr s6, mscratch
     mret
-3:  sw ra, -64(sp)
+3:  andi s6, s6, 8
+    bnez s6, 2b                # external interrupt: the bench found a loop (possible while the checks are off)
+    sw ra, -64(sp)             # software interrupt: calls a function, as real handlers do
     sw t1, -68(sp)
     la t1, 4f
     jalr ra, 0(t1)

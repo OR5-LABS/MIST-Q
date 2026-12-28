@@ -90,7 +90,7 @@
       if (state == S_FETCH2) assert (pc[1] && ea_q == pc && (if_second ? if_den1 == !fv_f1 : !if_den1));
       if (fv_x) assert (if_second == fv_str && (if_den1 == (fv_str && !fv_f1)));
       if (fv_x && rf_fixed) assert (!fv_fden);
-      if (state == S_FIX) assert (!fv_fden);
+      if (state == S_FIX) assert (!fv_fden && !if_den1 && if_second == fv_str);
       if (state == S_MEM || state == S_MEMB || state == S_LOAD || state == S_LOAD2 || state == S_STORE2 || fv_amo) begin
         assert (!fv_fden && ea_q == fv_ea && mis == fv_two);
         assert (d_is_amo ? (!d_mem_re && !d_mem_we && fv_ea[1:0] == 2'b00) : (d_mem_re != d_mem_we));

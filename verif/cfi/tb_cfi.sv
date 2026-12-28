@@ -13,7 +13,7 @@ module tb_cfi #(parameter bit STALL = 1, FLIP = 0);
   // the model
   logic [31:0] stack [$]; bit pad_due = 0, on = 0;
   bit check_csr = 0; logic [31:0] exp_tval, exp_pc; bit exp_cfi, have_next = 0; logic [31:0] next_pc;
-  logic [31:0] x [0:31];
+  logic [31:0] x [0:31], place = 0; int since = 0;
   function automatic logic [31:0] fetch(input logic [31:0] a);
     logic [31:0] w0, w1; w0 = d.mem[a[17:2]]; w1 = d.mem[a[17:2] + 16'd1]; return a[1] ? {w1[15:0], w0[31:16]} : w0;
   endfunction
@@ -58,6 +58,9 @@ module tb_cfi #(parameter bit STALL = 1, FLIP = 0);
     if (d.c.take_irq) begin nirq++; if (on && pad_due) fail("interrupt before the landing pad was checked", d.c.pc); pad_due = 0; have_next = 0; end
     else if (d.c.state == 5'd0 && on && pad_due && d.c.irq_req) nwait++;
     if (d.cv) begin n++; retire(d.cpc, d.c.trap, d.cwe, d.crd, d.cval); end
+    // a wrong return can loop as long as the checks are off: after 3000 instructions in one snippet (x18) an interrupt ends it
+    if (x[18] != place) begin place <= x[18]; since <= 0; end else if (d.cv) since <= since + 1;
+    irq[2] <= irq[2] ? !d.c.take_irq : (since > 3000); if (irq[2]) since <= 0;
     irq[1] <= irq[1] ? ($urandom_range(0, 30) != 0) && !d.c.take_irq : ($urandom_range(0, 60) == 0);
     if (d.wv && d.wa == 32'h2000_0000) begin
       if (errors == 0 && on && n > 100) $display("OK %0d instructions, %0d calls, %0d returns, %0d indirect; refused: %0d missing pads, %0d returns; %0d calls on a full stack, %0d returns on an empty one; %0d interrupts, %0d cycles one waited for a pad", n, ncall, nret, nind, n1, n2, nfull, nempty, nirq, nwait);
