@@ -1,14 +1,12 @@
 // ============================================================================
 // mist_q_aes.sv — AES-128 (FIPS-197) encryption accelerator, MMIO block.
 //
-// A MIST_Q-owned crypto accelerator: computes one 128-bit AES-128 block
-// encryption from a 128-bit key. Multi-cycle, one round per clock. The design
-// is intrinsically DATA-INDEPENDENT-TIMING (DIT): there is no data-dependent
-// branching or early-out — every encryption is a fixed 11-round pipeline over
-// the FSM, so the cycle count is identical for all inputs. A control-mapped
-// DIT flag (bit0 of the ctrl word) is latched and, when set, is checked by an
-// assertion that the round schedule never short-circuits; it exists so software
-// can *require* constant time and so the flag can be surfaced to the SoC.
+// Computes one 128-bit AES-128 block
+// encryption from a 128-bit key. Multi-cycle, one round per clock. The cycle
+// count is the same for all inputs (data-independent timing, DIT): 11 clocks,
+// without an early end. The DIT flag (bit 1 of the ctrl word) changes nothing in
+// the hardware; it only switches on an assertion in simulation that no round is
+// skipped.
 //
 // Sub-block address map (12-bit offset within the AES window, base 0x1000_0300):
 //   0x00 W  key0   (bytes  0.. 3, big-endian: key[0]<<24 | key[1]<<16 | ...)
@@ -20,13 +18,13 @@
 //   0x18 W  pt2    plaintext word 2 (bytes 8..11)
 //   0x1C W  pt3    plaintext word 3 (bytes 12..15)
 //   0x20 W  ctrl   bit0 = start (rising latch of key/pt), bit1 = DIT-enforce
-//   0x24 R  status bit0 = busy (1 while the 10-round schedule runs)
+//   0x24 R  status bit0 = busy (1 while the 11 cycles run)
 //   0x30 R  ct0    ciphertext word 0
 //   0x34 R  ct1    ciphertext word 1
 //   0x38 R  ct2    ciphertext word 2
 //   0x3C R  ct3    ciphertext word 3
 //
-// FIPS-197 KAT (verified): key = 000102...0f, plaintext = 00112233...ffff
+// FIPS-197 example, checked by the tests: key = 000102...0f, plaintext = 00112233...ffff
 //   -> ciphertext = 69c4e0d86a7b0430d8cdb78070b4c55a
 // ============================================================================
 `default_nettype none
@@ -227,7 +225,7 @@ module mist_q_aes (
         // apply the current round's transform, advance the key & round counter.
         // NOTE: unconditional advance — no data-dependent early-out. The number
         // of clocks from start to done is a FIXED constant (11 rounds) for every
-        // input, which is exactly the DIT (constant-time) guarantee.
+        // input.
         state <= round_out;
         if (round == 4'd10) begin
           ct_r   <= round_out;
@@ -241,8 +239,8 @@ module mist_q_aes (
   end
 
   // DIT self-check: while busy under enforced DIT, the round counter must
-  // advance by exactly one each cycle (no skips / stalls). This is a functional
-  // negative-control that the schedule is genuinely input-independent.
+  // advance by exactly one each cycle (no skips / stalls). Simulation
+  // only.
 `ifndef SYNTHESIS
   logic [3:0] round_q;
   always_ff @(posedge clk) round_q <= round;

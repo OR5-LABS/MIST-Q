@@ -31,11 +31,11 @@ clean:
 
 help:
 	@echo "MIST-Q Build & Test Targets:"
-	@echo "  make              compile RTL & run PQC RoT smoke test"
-	@echo "  make security     run privilege & security verification battery (U-mode, Smepmp, CFI)"
+	@echo "  make              compile RTL & run the smoke test"
+	@echo "  make security     run the three security tests (U-mode, Smepmp, CFI)"
 	@echo "  make upriv        run U-mode privilege boundary isolation test"
 	@echo "  make mml          run Smepmp Machine-Mode Lockdown isolation test"
 	@echo "  make cfi          run Control-Flow Integrity (shadow stack + landing pad) test"
 	@echo "  make cfi-random   run random control-flow programs against a model"
-	@echo "  make test         run full regression check against tests/expected.txt"
+	@echo "  make test         run all test scripts, compare with tests/expected.txt"
 	@echo "  make clean        clean simulation artifacts"

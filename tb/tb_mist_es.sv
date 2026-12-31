@@ -1,11 +1,11 @@
 // ============================================================================
 // tb_mist_es.sv — Self-checking testbench for mist_es_soc.
 //
-//   vvp sim/tb_mist_es +IMEM=programs/build/smoke.hex
-//   vvp sim/tb_mist_es +IMEM=... +TRACE=1   (emit retire trace for co-sim)
-//   vvp sim/tb_mist_es +IMEM=... +DRAM=<hex>  (also preload DRAM @0x8000_0000)
-//   vvp sim/tb_mist_es +IMEM=... +MAXCYC=<n>  (cycle limit, default 200000)
-//   vvp sim/tb_mist_es +IMEM=... +IMEM_WRITABLE
+//   sim/arch0/Vtb_mist_es +IMEM=programs/build/smoke.hex
+//   sim/arch0/Vtb_mist_es +IMEM=... +TRACE=1   (emit retire trace for co-sim)
+//   sim/arch0/Vtb_mist_es +IMEM=... +DRAM=<hex>  (also preload DRAM @0x8000_0000)
+//   sim/arch0/Vtb_mist_es +IMEM=... +MAXCYC=<n>  (cycle limit, default 200000)
+//   sim/arch0/Vtb_mist_es +IMEM=... +IMEM_WRITABLE
 //       testbench memory model only: data stores into the IMEM window also
 //       update IMEM (the SoC's IMEM is fetch + read-only data), for programs
 //       that expect unified read/write memory.

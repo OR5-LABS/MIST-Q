@@ -55,3 +55,5 @@ sw/firmware.mem
 
 compliance/
 
+# Output of test and benchmark runs
+results/

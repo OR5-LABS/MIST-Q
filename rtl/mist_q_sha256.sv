@@ -1,13 +1,12 @@
 // ============================================================================
 // mist_q_sha256.sv — SHA-256 (FIPS-180-4) compression accelerator, MMIO block.
 //
-// A MIST_Q-owned crypto accelerator: compresses ONE 512-bit message block from
+// Compresses ONE 512-bit message block from
 // the standard SHA-256 initialization vector and returns the 8-word (256-bit)
-// digest. Multi-cycle, one message-schedule/round per clock. Like AES this is
-// intrinsically DATA-INDEPENDENT-TIMING: the compression is exactly 64 rounds
-// with no data-dependent branching, so cycle count is identical for all inputs.
-// A DIT-enforce flag (ctrl bit1) is latched and checked by an assertion that the
-// round counter never skips — a functional constant-time guarantee.
+// digest. Multi-cycle, one message-schedule/round per clock. The
+// compression is always 64 rounds, so the cycle count is the same for all inputs.
+// The DIT flag (ctrl bit 1) changes nothing in the hardware; it only switches on
+// an assertion in simulation that no round is skipped.
 //
 // Sub-block address map (12-bit offset within the SHA window, base 0x1000_0400):
 //   0x00..0x3C W  m[0]..m[15]  the sixteen 32-bit big-endian message words
@@ -15,7 +14,7 @@
 //   0x44       R  status       bit0 = busy
 //   0x50..0x6C R  h[0]..h[7]   the eight 32-bit digest words
 //
-// KAT (verified): one-block padded "abc" =
+// Example, checked by the tests: one-block padded "abc" =
 //   m = { 0x61626380, 0*14..., 0x00000018 }
 //   -> ba7816bf 8f01cfea 414140de 5dae2223 b00361a3 96177a9c b410ff61 f20015ad
 // ============================================================================

@@ -1,8 +1,10 @@
-# mist_q_smoke.S — exercises the MIST-Q PQC root-of-trust security block.
-#   1. capability ID reads 0x50510001 (advertises the PQC RoT)
+# mist_q_smoke.S — exercises the security block of MIST-Q.
+#   1. capability ID reads 0x50510001 (identification)
 #   2. the PRNG returns two different words (it advances on read)
-#   3. the SHA-3-style sponge digest changes after absorbing a word
-# Reports PASS (tohost=1) only if all three hold, else FAIL (tohost=2).
+#   3. the word mixer (non-cryptographic) changes after a write
+#   4. Keccak-f[1600]   5. ML-KEM butterfly   6. AES-128   8. SHA-256: known results
+#   7. AES and SHA-256 take the same number of cycles for two inputs
+# Reports PASS (tohost=1) only if all of them hold, else FAIL (tohost=2).
     .section .text.init, "ax"
     .globl _start
 _start:
@@ -28,14 +30,14 @@ _start:
     beq  a0, t5, fail          # must differ from the IV
 
     # ------------------------------------------------------------------
-    # (4) REAL Keccak-f[1600]: run one permutation on a known input and
+    # (4) Keccak-f[1600]: run one permutation on a known input and
     #     check output lanes against the reference (Python-derived).
     #     Keccak window base = 0x1000_0100. Each 64-bit lane is two words:
     #       lane[i] low @ base + i*8, high @ base + i*8 + 4.
     #     ctrl @ base+0xD0 (write 1 = start), status @ base+0xD8 (bit0=busy).
     #
     #     Input:  lane[0] = 0x0000000000000001, all other lanes = 0.
-    #     Expected output (matches official Keccak-f KAT reference):
+    #     Expected output (from a separate model in Python):
     #       lane[0]  = 0xE2A944396F0B13C6
     #       lane[1]  = 0x70FEC06CEB0B06C4
     #       lane[24] = 0xF5A843755D5374AF
@@ -86,7 +88,7 @@ kw: lw   t5, 0xD8(a1)
     bne  t0, t1, fail
 
     # ------------------------------------------------------------------
-    # (5) REAL Kyber (ML-KEM) NTT butterfly: q = 3329.
+    # (5) Kyber (ML-KEM) NTT butterfly: q = 3329.
     #     res_a = (a + zeta*b) mod q,  res_b = (a - zeta*b) mod q.
     #     NTT window base = 0x1000_0200.
     #       +0x00 W a · +0x08 W b · +0x10 W zeta
@@ -98,7 +100,7 @@ kw: lw   t5, 0xD8(a1)
     #       res_b    = (100 - 71) mod 3329 = 29                 (0x1D)
     #   Negative-control note: if the butterfly ignored zeta (used zeta=1)
     #     res_a would be (100+200) mod q = 300, not 171, and this test would
-    #     store 2 to tohost — so the check genuinely exercises zeta*b mod q.
+    #     store 2 to tohost — so the check exercises zeta*b mod q.
     # ------------------------------------------------------------------
     li   a1, 0x10000200        # NTT window base
 
@@ -197,7 +199,7 @@ aesw1:
     bne  t0, t1, fail
 
     # ------------------------------------------------------------------
-    # (7) DIT (constant-time) proof for AES: encrypt a SECOND, different
+    # (7) Equal cycle counts for AES: encrypt a SECOND, different
     #     input under DIT and confirm the busy-cycle count is IDENTICAL
     #     to the first (s2). Input-dependent timing would make s3 != s2.
     #     key = all-zero, pt = all-0xFF.
@@ -279,7 +281,7 @@ shw1:
     li   t1, 0xf20015ad
     bne  t0, t1, fail
 
-    # DIT proof for SHA: hash a different block, cycle count must match s4.
+    # Equal cycle counts for SHA: hash a different block, cycle count must match s4.
     li   t0, 0xdeadbeef
     sw   t0, 0x00(a1)
     li   t2, 0x04

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # build_fpga_hello.sh — assemble the FPGA bring-up demo into firmware.mem
-# ($readmemh, one 32-bit word per line) for arty_a7_fpga / arty_a7_fpga.
+# ($readmemh, one 32-bit word per line) for a small FPGA design
+# with a UART at 0x1000_0000.
 set -euo pipefail
 cd "$(dirname "$0")"
 TC="${RISCV_TC:-}"; TP="${TC:+$TC/}"

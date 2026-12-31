@@ -1,13 +1,11 @@
 // ============================================================================
-// mist_es_axil.sv — AXI4-Lite bus integration for MIST-ES (standard-bus
-// drop-in). Three modules:
+// mist_es_axil.sv — AXI4-Lite wrapper for MIST-ES. Three modules:
 //   * mist_es_axil_master : wraps mist_es_core, turns its fetch/load/store
 //     requests into AXI4-Lite read/write transactions, and drives mem_stall
 //     from the AXI handshake (so the core waits for the bus).
 //   * axil_bram_slave     : an AXI4-Lite slave with unified IMEM/DRAM + tohost.
-//   * mist_es_axil_soc    : connects master <-> slave over real AXI4-Lite wires.
+//   * mist_es_axil_soc    : connects master <-> slave over AXI4-Lite.
 //
-// This lets the core talk a standard bus and drop into any AXI4-Lite fabric.
 // ============================================================================
 `include "mist_es_pkg.sv"
 

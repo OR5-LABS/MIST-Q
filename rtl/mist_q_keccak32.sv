@@ -1,5 +1,5 @@
 // ============================================================================
-// mist_q_keccak32.sv — 32-bit MMIO wrapper around the verified Five-SIPP-AF
+// mist_q_keccak32.sv — 32-bit MMIO wrapper around the 5-SIPP-AF
 // Keccak-f[1600] permutation core (five_sipp_af_keccak.sv, 64-bit / 25 lanes).
 //
 // MIST-Q's data bus is 32 bits, so every 64-bit Keccak lane is exposed as TWO

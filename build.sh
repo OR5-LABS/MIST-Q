@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # ============================================================================
-# build.sh — build & run MIST-Q (PQC root-of-trust SoC) in Verilator.
+# build.sh — build & run MIST-Q in Verilator.
 #
 #   ./build.sh [sim|security|clean]
 #
-#   sim / default   build & run PQC RoT smoke test
-#   security        run privilege & security verification (U-mode, Smepmp, CFI)
+#   sim / default   build & run the smoke test
+#   security        run the three security tests (U-mode, Smepmp, CFI)
 #   clean           remove simulation and build artifacts
 # ============================================================================
 set -euo pipefail
@@ -72,7 +72,7 @@ build_smoke() {
   "$VERILATOR" --binary --timing -j 2 -fno-life -Wno-fatal -Wno-lint --timescale 1ns/1ps --top-module tb_mist_q --Mdir sim/smoke_obj -o ../tb_mist_q \
     -I"$K" $F $P rtl/mist_q_soc.sv tb/tb_mist_q.sv > sim/verilate.log 2>&1 || { echo "verilator failed:"; tail -20 sim/verilate.log; exit 1; }
 
-  echo "Running MIST-Q RoT smoke..."
+  echo "Running the MIST-Q smoke test..."
   sim/tb_mist_q +IMEM="$(pwd)/programs/build/mist_q_smoke.hex" | tee sim/mist_q_smoke.log
   # $finish exits 0 even on a failing verdict, so grade the log.
   if grep -q '^\[TB\] PASS' sim/mist_q_smoke.log &&

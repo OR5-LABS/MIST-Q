@@ -1,8 +1,8 @@
 # Verification of MIST-Q against reference models
 
 Runs the RISC-V Architectural Certification Tests on the RTL in simulation. The tests check
-themselves; their expected values come from the Sail reference model. They are directed tests,
-not a full verification. The comparison with Spike uses random programs. Results are in `results/`, each with the commit it belongs to.
+themselves; their expected values come from the Sail reference model. They are directed tests.
+The comparison with Spike uses random programs.
 
 | Path | Purpose |
 |---|---|
@@ -12,7 +12,7 @@ not a full verification. The comparison with Spike uses random programs. Results
 | `spike/` | Random programs on the core and on Spike, compared after every instruction |
 | `cfi/` | Random calls, returns and jumps, and a model of the control-flow checks; `run_cfi.sh` uses them |
 
-The suite itself is not copied here. Needed: riscv-arch-test
+Needed: riscv-arch-test
 `ff048d2af0f435591255c37d2cd07a2f4b2b7c26` with its Python packages in an active virtual
 environment, the Sail RISC-V model 0.17.1, GCC 15 and Verilator. `$W` is a work directory on a
 file system that can execute files, `$ACT` the riscv-arch-test checkout.

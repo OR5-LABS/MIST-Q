@@ -1,4 +1,4 @@
-// tb_cfi.sv - control-flow integrity of the core against a model of the rules in the README, written without the RTL.
+// tb_cfi.sv - control-flow integrity of the core against a model of the rules in docs/design-notes.md, written without the RTL.
 // The model follows the instructions in the retirement trace, with the words in memory, and says for each one whether it must
 // trap with cause 18 and which mtval, and where it goes. Random programs from gen.py; random interrupts; +HEX=<file> +SEED=<n>.
 // The core and the memory with random wait states are those of verif/spike/dut.sv.

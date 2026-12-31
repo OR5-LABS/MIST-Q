@@ -3,9 +3,9 @@
 // NTT butterfly, AES-128 encryption, SHA-256 of one block, and a few registers.
 //
 // 1 KB window; `we` and `re` are asserted only for addresses in the window:
-//   0x000  R  prng      pseudo-random word (fixed seed, predictable: never use it for keys); a read advances it
+//   0x000  R  prng      pseudo-random word (fixed seed, for tests; keys need an external random source); a read advances it
 //   0x004  R  capid     0x5051_0001
-//   0x008  RW mixer     mixes written words into a 32-bit value; not a cryptographic hash
+//   0x008  RW mixer     mixes written words into a 32-bit value (non-cryptographic)
 //   0x00C  W  mixer reset
 //   0x100  mist_q_keccak32   0x200  mist_q_ntt32   0x300  mist_q_aes   0x400  mist_q_sha256
 // Reads are combinational; the SoC registers rdata together with the memories. The butterfly needs three
@@ -23,11 +23,11 @@ module mist_q_pqc (
   localparam logic [31:0] CAP_ID   = 32'h5051_0001;         // "PQ" + version 1
   localparam logic [31:0] SPONGE_IV = 32'h6A09_E667;        // SHA-2 IV, reused as seed
   logic [31:0] prng_state;                                   // 32-bit maximal LFSR
-  logic [31:0] sponge;                                       // running digest word
+  logic [31:0] sponge;                                       // word mixer
 
   wire [3:0]  pqc_off = addr[3:0];
   wire        in_regs = (addr[11:8] == 4'h0);
-  // ---- real Keccak-f[1600] sub-block (verified Five-SIPP-AF core, 32-bit wrapped)
+  // ---- Keccak-f[1600] permutation (of 5-SIPP-AF, with a 32-bit wrapper)
   //   PQC_BASE + 0x100 .. + 0x1DF : 25 lanes (i*8 low, i*8+4 high),
   //   ctrl @ +0x1D0, status @ +0x1D8. Selected when PQC offset[11:8] == 1.
   wire         in_keccak = (addr[11:8] == 4'h1);
@@ -44,8 +44,7 @@ module mist_q_pqc (
     .busy(keccak_busy)
   );
 
-  // ---- real Kyber (ML-KEM) NTT butterfly sub-block (verified Five-SIPP-AF core,
-  //   32-bit wrapped). PQC_BASE + 0x200 window; selected when offset[11:8]==2.
+  // ---- ML-KEM (Kyber) NTT butterfly (of 5-SIPP-AF, with a 32-bit wrapper). PQC_BASE + 0x200 window; selected when offset[11:8]==2.
   //   +0x00 W a · +0x08 W b · +0x10 W zeta · +0x18 R res_a · +0x20 R res_b ·
   //   +0x28 R prod_mod · +0x30 R q(=3329). Results three clock edges after an operand.
   wire         in_ntt   = (addr[11:8] == 4'h2);
@@ -60,9 +59,9 @@ module mist_q_pqc (
     .rdata(ntt_rdata)
   );
 
-  // ---- AES-128 (FIPS-197) block-cipher sub-block (new mist_q-owned module).
+  // ---- AES-128 (FIPS-197) encryption of one block.
   //   PQC_BASE + 0x300 window; selected when offset[11:8] == 3.
-  //   Multi-cycle (11 cycles), DIT constant-time. See mist_q_aes.sv.
+  //   11 cycles for every input. See mist_q_aes.sv.
   wire         in_aes  = (addr[11:8] == 4'h3);
   wire [11:0]  aes_off = {4'h0, addr[7:0]};
   wire [31:0]  aes_rdata;
@@ -77,9 +76,9 @@ module mist_q_pqc (
     .busy(aes_busy)
   );
 
-  // ---- SHA-256 (FIPS-180-4) compression sub-block (new mist_q-owned module).
+  // ---- SHA-256 (FIPS-180-4) of one block.
   //   PQC_BASE + 0x400 window; selected when offset[11:8] == 4.
-  //   Multi-cycle (64 cycles), DIT constant-time. See mist_q_sha256.sv.
+  //   64 cycles for every input. See mist_q_sha256.sv.
   wire         in_sha  = (addr[11:8] == 4'h4);
   wire [11:0]  sha_off = {4'h0, addr[7:0]};
   wire [31:0]  sha_rdata;

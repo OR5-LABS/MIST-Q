@@ -1,9 +1,9 @@
 // ============================================================================
-// mist_q_soc.sv — "MIST-Q": a post-quantum Root-of-Trust core.
+// mist_q_soc.sv — MIST-Q: core, crypto units and memories.
 //
 // The MIST-ES core with SECURE=1 (User mode, 8-region PMP with Smepmp, control-flow
 // integrity, register file with error correction) and the security block
-// mist_q_pqc.sv, with simple memories for simulation. All reads are synchronous: address in one
+// mist_q_pqc.sv, with memories for simulation. All reads are synchronous: address in one
 // cycle, data in the next.
 //
 // Address map (family-consistent):  IMEM @0 · PQC @0x1000_0000 · tohost
@@ -50,7 +50,7 @@ module mist_q_soc
     .retire_valid(retire_valid), .retire_pc(retire_pc),
     .retire_instr(retire_instr), .retire_rd_we(retire_rd_we),
     .retire_rd(retire_rd), .retire_rd_val(retire_rd_val), .wr_we(), .wr_rd(), .wr_val(),
-    // Debug Module unused in this RoT top (tie off)
+    // debug port tied off
     .dbg_haltreq(1'b0), .dbg_resumereq(1'b0), .dbg_halted(),
     .dbg_ar_valid(1'b0), .dbg_ar_write(1'b0), .dbg_ar_csr(1'b0),
     .dbg_ar_regno(12'h0), .dbg_ar_wdata(32'h0),

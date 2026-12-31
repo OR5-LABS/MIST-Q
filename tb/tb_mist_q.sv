@@ -1,5 +1,5 @@
-// tb_mist_q.sv — smoke testbench for the MIST-Q PQC root-of-trust SoC.
-//   vvp sim/tb_mist_q +IMEM=programs/build/mist_q_smoke.hex
+// tb_mist_q.sv — smoke testbench for the MIST-Q SoC.
+//   sim/tb_mist_q +IMEM=programs/build/mist_q_smoke.hex
 //                   [+DMEM=<hex>] [+TIMEOUT=<cycles>]
 // tohost == 1 -> PASS, else FAIL.
 // +DMEM loads an initial image into DRAM (0x8000_0000).

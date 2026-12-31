@@ -1,13 +1,13 @@
 // ============================================================================
-// five_sipp_af_ntt.sv — Kyber NTT butterfly accelerator (q = 3329).
+// five_sipp_af_ntt.sv — Kyber NTT butterfly (q = 3329).
 //
-// Computes one Cooley-Tukey butterfly per access:
+// Computes one Cooley-Tukey butterfly for each set of operands:
 //   result_a = (a + zeta·b) mod q
 //   result_b = (a - zeta·b) mod q     (in canonical [0, q-1] form)
 //
-// Kyber (FIPS-203) uses 256-point NTT over Z_q with q=3329; this block is
-// the inner kernel of polynomial multiplication used by all Kyber operations
-// (Encaps/Decaps inner products, BaseMul, etc.).
+// Kyber (FIPS-203) uses 256-point NTT over Z_q with q=3329; this block does
+// one butterfly of the forward transform. Loops, inverse transform and base
+// multiplication are left to software.
 //
 // Memory map (block-local offset):
 //   0x00 W   a       (low 12 bits)
