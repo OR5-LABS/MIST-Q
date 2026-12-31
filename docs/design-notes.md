@@ -44,7 +44,7 @@ A 32-bit instruction at an odd halfword takes one more cycle.
 | Load, store, atomic | execute cycle | the cycle that makes the access, if it is allowed |
 | Second word of a misaligned load or store | the cycle after | before the access to the first word |
 
-- The instruction memory is read while the fetch address is checked, as in the earlier version. The word of a denied fetch has no effect: it
+- The instruction memory is read while the fetch address is checked. The word of a denied fetch has no effect: it
   does not choose the next address, is not shown in the trace, and does not change the time of the trap.
 - The size masks of the NAPOT regions are in registers. The instruction after a CSR access is fetched one cycle later, so that they are up to date.
 
@@ -101,22 +101,11 @@ Off after reset. Software sets bit 10 of `mseccfg` to enable it; the bit then st
 - With the checks on, a return takes two more clock cycles.
 - Both privilege modes share the shadow stack, which follows one thread of execution.
 
-## Differences from the earlier version (55 MHz)
-
-| | Earlier | Now |
-| :--- | :--- | :--- |
-| Memory ports | Data in the same cycle as the address | Synchronous: `imem_en` or `dmem_re` with the address, data in the next cycle; `mem_req` is gone |
-| `mem_stall` | The access of this cycle is not finished | The access presented before is not finished; the core presents nothing new |
-| `mcycle` in debug mode | Counts | Stands still (`dcsr.stopcount` = 1) |
-| Illegal `JALR` encoding from `x1` or `x5` with control-flow checks on | Return address checked first (cause 18) | Illegal instruction (cause 2) |
-
 ## Vendored dependencies
 
 - `shared/mist_es/rtl/` holds the MIST-ES core with atomics and, as options, bit manipulation, AES and SHA-256 instructions and control-flow integrity.
 - `shared/five_sipp_af/rtl/` holds the Keccak permutation and the butterfly.
-- `shared/sw/` holds the linker script and `bin2hex.py`, which the scripts here use, and common programs of the OR5 cores,
-  such as the floating-point tests of MIST-FE.
-- `shared/mist_es/rtl/mist_es_axil.sv`, is an AXI4-Lite wrapper of MIST-ES.
+- `shared/sw/` holds the linker script and `bin2hex.py`, which the scripts here use.
 
 ## The OR5 family
 

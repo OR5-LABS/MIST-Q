@@ -171,7 +171,7 @@ Commit `d11abcf`: `rv32ui`, `rv32um`, `rv32ua`, `rv32uc`, `rv32mi`, `rv32uzba`, 
 - the decision used for an access is the one about its own address and the current rules, although comparison and decision are in different cycles;
 - the time from a denied fetch to its trap does not depend on the bits of the denied word.
 
-The instruction memory is read while a fetch address is checked, as in the earlier version; the proof shows that the word has no effect. The data bus has no access
+The instruction memory is read while a fetch address is checked; the proof shows that the word has no effect. The data bus has no access
 before the decision.
 
 The rules in the proof are written separately from the RTL. The product of the multiplier is replaced
@@ -309,20 +309,7 @@ Vivado 2023.2, `xc7a100tcsg324-1`, benchmark SoC, after place and route: 100 MHz
 | Main round | 5.036 | 14.2.0 | All of this report | see section 1 |
 | GitHub Actions on `af220ed`, Ubuntu 24.04 | 5.020 | 13.2 | Repository regression | 6 / 6 |
 
-## 15. Errors found and fixed
-
-| Error | Covered by | Fixed in |
-| :--- | :--- | :--- |
-| Atomics were made without a PMP check | `arch_test.S` 21, Spike, proof | `5063d38` |
-| The second word of a fetch, load or store was not checked | `arch_test.S` 10, 11, 13, Spike, proof | `5063d38` |
-| A locked TOR rule did not lock the address below it; `pmpcfg` kept illegal values | `arch_test.S` 15 to 17 | `5063d38` |
-| An interrupt between an indirect jump and its target hid a missing landing pad | `cfi_irq_test.S`, `run_cfi.sh` | `5063d38` |
-| An interrupt enabled by a CSR write or `MRET` was taken late; wrong order of software and timer interrupt | `arch_test.S` 5 to 7 | `5063d38` |
-| Access to unknown CSRs; `minstret` counted traps; User mode read the counters | `arch_test.S` 0, 4, 20 | `5063d38` |
-| Misaligned atomics and reserved encodings were executed; `WFI` and HINTs trapped | `arch_test.S` 0, 8, 9, 22 | `5063d38` |
-| The decision about the first word of a fetch over two words was lost in a wait state | Proof, Spike | `e00b014` |
-
-## 16. Reproducing the results
+## 15. Reproducing the results
 
 ```bash
 ./run_tests.sh                          # section 2: Verilator, Python and a RISC-V GCC

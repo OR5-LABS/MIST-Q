@@ -137,7 +137,7 @@ MIST-Q/
 │   ├── mist_q_ntt32.sv         32-bit wrapper of the ML-KEM butterfly
 │   ├── mist_q_aes.sv           AES-128 encryption
 │   └── mist_q_sha256.sv        SHA-256 of one block
-├── shared/                     MIST-ES scalar core, Keccak and butterfly units, programs
+├── shared/                     MIST-ES scalar core, Keccak and butterfly units
 ├── tb/                         testbenches
 ├── programs/, sw/              smoke and security test programs
 ├── tests/                      expected results, crypto vectors, formal proof
