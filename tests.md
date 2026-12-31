@@ -1,6 +1,6 @@
 # MIST-Q test report
 
-All results belong to RTL commit `ea58e55`; later commits change tests, documents and comments.
+All results belong to RTL commit `ea58e55`; later commits change tests, documents, comments, the ID register `marchid`, which reads zero, and the debug module outside the core.
 
 MIST-Q builds the scalar core with `SECURE=1` (User mode, PMP, control-flow integrity, register file with error correction). The same source with `SECURE=0` was
 tested too.
@@ -33,7 +33,7 @@ GCC 14.2.0 (architecture tests: GCC 15.2.0), Vivado 2023.2.
 | `build.sh` | SoC | Smoke program: one or two known vectors on every crypto unit, PRNG, equal cycle counts for two inputs of AES and SHA-256 | 1 | pass |
 | `run_arch.sh` | Core with CLINT, `SECURE` 0 and 1; crypto units | Privileged rules, atomics, control-flow integrity with interrupts, all crypto vectors | 4 | pass |
 | `run_cfi.sh` | Core | 24 random programs with right and wrong calls, returns and indirect jumps, against a model | 1 | pass |
-| `run_debug.sh` | Core with JTAG module | Halt, resume, register, CSR and memory access; a single step ends at the trap handler if the instruction traps, and takes no pending interrupt; `dcsr.prv` | 2 | pass |
+| `run_debug.sh` | Core with JTAG module | Halt, resume, register, CSR and memory access; block access and error reports; a single step ends at the trap handler if the instruction traps, and takes no pending interrupt; `dcsr.prv` | 2 | pass |
 | `run_rvfi.sh` | SoC | Consistency of the retirement trace | 2 | pass |
 | `security.sh` | SoC | Three programs: User mode, Machine Mode Lockdown, control-flow integrity | 6 | pass |
 
